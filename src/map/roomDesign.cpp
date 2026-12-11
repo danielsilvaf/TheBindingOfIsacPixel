@@ -103,7 +103,7 @@ static void roomDesignNSEW(e_RoomType type, st_Objects *objects)
          {{10, 14, 18, 14}, OBJECT_WALL},
          {{18, 0, 18, 6}, OBJECT_WALL},
          {{18, 8, 18, 14}, OBJECT_WALL}},
-        {// Option 1: same doors, with a rock
+        {// Option 1: same doors, with a internal walls
          {{0, 0, 8, 0}, OBJECT_WALL},
          {{10, 0, 18, 0}, OBJECT_WALL},
          {{0, 0, 0, 6}, OBJECT_WALL},
@@ -113,7 +113,28 @@ static void roomDesignNSEW(e_RoomType type, st_Objects *objects)
          {{18, 0, 18, 6}, OBJECT_WALL},
          {{18, 8, 18, 14}, OBJECT_WALL},
          {{4, 4, 6, 4}, OBJECT_WALL},
-         {{3, 5, 4, 5}, OBJECT_WALL}}};
+         {{3, 5, 4, 5}, OBJECT_WALL}},
+        {// Option 2: same doors, with a internal rocks
+         {{0, 0, 8, 0}, OBJECT_WALL},
+         {{10, 0, 18, 0}, OBJECT_WALL},
+         {{0, 0, 0, 6}, OBJECT_WALL},
+         {{0, 8, 0, 14}, OBJECT_WALL},
+         {{0, 14, 8, 14}, OBJECT_WALL},
+         {{10, 14, 18, 14}, OBJECT_WALL},
+         {{18, 0, 18, 6}, OBJECT_WALL},
+         {{18, 8, 18, 14}, OBJECT_WALL},
+         {{4, 4, 4, 4}, OBJECT_ROCK},
+         {{13, 8, 13, 8}, OBJECT_ROCK}},
+        {// Option 3: same doors, with water
+         {{0, 0, 8, 0}, OBJECT_WALL},
+         {{10, 0, 18, 0}, OBJECT_WALL},
+         {{0, 0, 0, 6}, OBJECT_WALL},
+         {{0, 8, 0, 14}, OBJECT_WALL},
+         {{0, 14, 8, 14}, OBJECT_WALL},
+         {{10, 14, 18, 14}, OBJECT_WALL},
+         {{18, 0, 18, 6}, OBJECT_WALL},
+         {{18, 8, 18, 14}, OBJECT_WALL},
+         {{10, 1, 17, 6}, OBJECT_WATER}}};
 
     selectRoomDesign(type, objects, designs);
 }

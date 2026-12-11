@@ -447,6 +447,20 @@ bool tileIsWall(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
+bool tileIsWater(st_GameState *state, int roomIndex, Vector2 tile)
+{
+    for (st_Objects object : state->floor.rooms[roomIndex].objects)
+    {
+        if (object.type == OBJECT_WATER &&
+            tile.x >= object.cb.x1 && tile.x <= object.cb.x2 &&
+            tile.y >= object.cb.y1 && tile.y <= object.cb.y2)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 tileMapNeighours getTileMap(st_GameState *state, int roomIndex, Vector2 tile)
 {
     tileMapNeighours result = {false, false, false, false, false};
@@ -460,6 +474,47 @@ tileMapNeighours getTileMap(st_GameState *state, int roomIndex, Vector2 tile)
     result.southEast = tileIsWall(state, roomIndex, (Vector2){tile.x + 1, tile.y + 1});
     result.southWest = tileIsWall(state, roomIndex, (Vector2){tile.x - 1, tile.y + 1});
     return result;
+}
+
+void getWaterTileRules(st_GameState *state, int roomIndex, Vector2 tile)
+{
+    // Walls count as part of the pool so water touching a wall has no shore edge there.
+    auto closed = [&](float dx, float dy)
+    {
+        Vector2 t = {tile.x + dx, tile.y + dy};
+        return tileIsWater(state, roomIndex, t) || tileIsWall(state, roomIndex, t);
+    };
+    const bool n = closed(0, -1), s = closed(0, 1), w = closed(-1, 0), e = closed(1, 0);
+    e_TileType type = TILE_WATER_NARROW;
+    if (n && s && w && e)
+    {
+        type = TILE_WATER;
+        if (!closed(-1, -1))
+            type = TILE_WATER_INNER_NW;
+        else if (!closed(1, -1))
+            type = TILE_WATER_INNER_NE;
+        else if (!closed(-1, 1))
+            type = TILE_WATER_INNER_SW;
+        else if (!closed(1, 1))
+            type = TILE_WATER_INNER_SE;
+    }
+    else if (!n && s && w && e)
+        type = TILE_WATER_N;
+    else if (n && !s && w && e)
+        type = TILE_WATER_S;
+    else if (n && s && !w && e)
+        type = TILE_WATER_W;
+    else if (n && s && w && !e)
+        type = TILE_WATER_E;
+    else if (!n && s && !w && e)
+        type = TILE_WATER_CORNER_NW;
+    else if (!n && s && w && !e)
+        type = TILE_WATER_CORNER_NE;
+    else if (n && !s && !w && e)
+        type = TILE_WATER_CORNER_SW;
+    else if (n && !s && w && !e)
+        type = TILE_WATER_CORNER_SE;
+    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
 }
 
 void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
@@ -918,6 +973,10 @@ void generateTiles(st_GameState *state)
                     if (tileMap.center)
                     {
                         getWallTileRules(state, tileMap, index, (Vector2){tx, ty});
+                    }
+                    else if (tileIsWater(state, index, (Vector2){tx, ty}))
+                    {
+                        getWaterTileRules(state, index, (Vector2){tx, ty});
                     }
                     else
                     {

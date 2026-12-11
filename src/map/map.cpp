@@ -219,6 +219,48 @@ void Map_Render(st_GameState *state)
                     case TILE_FLOOR_INNER_SE:
                         snprintf(buffer, sizeof(buffer), "FISE");
                         break;
+                    case TILE_WATER:
+                        snprintf(buffer, sizeof(buffer), "WA");
+                        break;
+                    case TILE_WATER_N:
+                        snprintf(buffer, sizeof(buffer), "WAN");
+                        break;
+                    case TILE_WATER_S:
+                        snprintf(buffer, sizeof(buffer), "WAS");
+                        break;
+                    case TILE_WATER_E:
+                        snprintf(buffer, sizeof(buffer), "WAE");
+                        break;
+                    case TILE_WATER_W:
+                        snprintf(buffer, sizeof(buffer), "WAW");
+                        break;
+                    case TILE_WATER_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "WCNW");
+                        break;
+                    case TILE_WATER_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "WCNE");
+                        break;
+                    case TILE_WATER_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "WCSW");
+                        break;
+                    case TILE_WATER_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "WCSE");
+                        break;
+                    case TILE_WATER_INNER_NW:
+                        snprintf(buffer, sizeof(buffer), "WINW");
+                        break;
+                    case TILE_WATER_INNER_NE:
+                        snprintf(buffer, sizeof(buffer), "WINE");
+                        break;
+                    case TILE_WATER_INNER_SW:
+                        snprintf(buffer, sizeof(buffer), "WISW");
+                        break;
+                    case TILE_WATER_INNER_SE:
+                        snprintf(buffer, sizeof(buffer), "WISE");
+                        break;
+                    case TILE_WATER_NARROW:
+                        snprintf(buffer, sizeof(buffer), "WNAR");
+                        break;
                     case TILE_DOOR_N:
                         snprintf(buffer, sizeof(buffer), "DN");
                         break;

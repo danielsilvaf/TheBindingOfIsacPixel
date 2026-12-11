@@ -199,7 +199,7 @@ static int collidesWithWalls(st_GameState *state, Vector2 proposedPosition)
     for (int i = 0; i < MAX_OBJECTS_PER_ROOM; ++i)
     {
         const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[i];
-        if (object.type == OBJECT_WALL)
+        if (object.type == OBJECT_WALL || object.type == OBJECT_WATER)
         {
             r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
             if (CheckCollisionRecs(proposedRect, r))

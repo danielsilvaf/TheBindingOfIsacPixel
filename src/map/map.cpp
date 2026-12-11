@@ -81,17 +81,190 @@ void Map_Render(st_GameState *state)
         }
     }
 
-    // Draw bounding box around the room
+    // Draw objects around the room
     {
         const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
-        const e_RoomLayout roomLayout = state->floor.rooms[currentRoomIndex].layout;
-        for (int i = 0; i < MAX_COLLISIONSBOX_PER_ROOM; ++i)
+        for (int i = 0; i < MAX_OBJECTS_PER_ROOM; ++i)
         {
-            const st_CollisionBox &box = ROOM_DESIGN[roomLayout][i];
-            Rectangle r = {box.p1.x * TILE_SIZE, box.p1.y * TILE_SIZE, (box.p2.x - box.p1.x + 1) * TILE_SIZE, (box.p2.y - box.p1.y + 1) * TILE_SIZE};
-            rdAddRect(LAYER_OBJECTS, r, {.color = {255, 0, 0, 95}, .filled = true});
+            const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[i];
+            if (object.type == OBJECT_WALL)
+            {
+                Rectangle r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                rdAddRect(LAYER_OBJECTS, r, {.color = {255, 0, 0, 95}, .filled = true});
+            }
+            else if (object.type == OBJECT_ROCK)
+            {
+                Rectangle r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                rdAddRect(LAYER_OBJECTS, r, {.color = {128, 128, 128, 95}, .filled = true});
+            }
+            else if (object.type == OBJECT_WATER)
+            {
+                Rectangle r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                rdAddRect(LAYER_OBJECTS, r, {.color = {0, 0, 255, 95}, .filled = true});
+            }
         }
     }
+
+    // Draw tile info in debug mode
+    {
+        if (state->options.debugEnabled)
+        {
+            const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+            for (int x = 0; x < MAX_TILES_X; ++x)
+            {
+                for (int y = 0; y < MAX_TILES_Y; ++y)
+                {
+                    char buffer[32];
+                    switch (state->floor.rooms[currentRoomIndex].tileType[y * MAX_TILES_X + x])
+                    {
+                    case TILE_EMPTY:
+                        snprintf(buffer, sizeof(buffer), "E");
+                        break;
+                    case TILE_WALL:
+                        snprintf(buffer, sizeof(buffer), "W");
+                        break;
+                    case TILE_WALL_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "NW");
+                        break;
+                    case TILE_WALL_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "NE");
+                        break;
+                    case TILE_WALL_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "SW");
+                        break;
+                    case TILE_WALL_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "SE");
+                        break;
+                    case TILE_WALL_VERTICAL_W:
+                        snprintf(buffer, sizeof(buffer), "VW");
+                        break;
+                    case TILE_WALL_VERTICAL_E:
+                        snprintf(buffer, sizeof(buffer), "VE");
+                        break;
+                    case TILE_WALL_HORIZONTAL_N:
+                        snprintf(buffer, sizeof(buffer), "HN");
+                        break;
+                    case TILE_WALL_HORIZONTAL_S:
+                        snprintf(buffer, sizeof(buffer), "HS");
+                        break;
+                    case TILE_WALL_PILLAR:
+                        snprintf(buffer, sizeof(buffer), "WP");
+                        break;
+                    case TILE_WALL_END_N:
+                        snprintf(buffer, sizeof(buffer), "ENDN");
+                        break;
+                    case TILE_WALL_END_S:
+                        snprintf(buffer, sizeof(buffer), "ENDS");
+                        break;
+                    case TILE_WALL_END_E:
+                        snprintf(buffer, sizeof(buffer), "ENDE");
+                        break;
+                    case TILE_WALL_END_W:
+                        snprintf(buffer, sizeof(buffer), "ENDW");
+                        break;
+                    case TILE_WALL_THIN_V:
+                        snprintf(buffer, sizeof(buffer), "TV");
+                        break;
+                    case TILE_WALL_THIN_H:
+                        snprintf(buffer, sizeof(buffer), "TH");
+                        break;
+                    case TILE_WALL_T_N:
+                        snprintf(buffer, sizeof(buffer), "TN");
+                        break;
+                    case TILE_WALL_T_S:
+                        snprintf(buffer, sizeof(buffer), "TS");
+                        break;
+                    case TILE_WALL_T_E:
+                        snprintf(buffer, sizeof(buffer), "TE");
+                        break;
+                    case TILE_WALL_T_W:
+                        snprintf(buffer, sizeof(buffer), "TW");
+                        break;
+                    case TILE_FLOOR:
+                        snprintf(buffer, sizeof(buffer), "F");
+                        break;
+                    case TILE_FLOOR_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "FNW");
+                        break;
+                    case TILE_FLOOR_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "FNE");
+                        break;
+                    case TILE_FLOOR_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "FSW");
+                        break;
+                    case TILE_FLOOR_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "FSE");
+                        break;
+                    case TILE_FLOOR_VERTICAL_W:
+                        snprintf(buffer, sizeof(buffer), "FVW");
+                        break;
+                    case TILE_FLOOR_VERTICAL_E:
+                        snprintf(buffer, sizeof(buffer), "FVE");
+                        break;
+                    case TILE_FLOOR_HORIZONTAL_N:
+                        snprintf(buffer, sizeof(buffer), "FHN");
+                        break;
+                    case TILE_FLOOR_HORIZONTAL_S:
+                        snprintf(buffer, sizeof(buffer), "FHS");
+                        break;
+                    case TILE_FLOOR_INNER_NW:
+                        snprintf(buffer, sizeof(buffer), "FINW");
+                        break;
+                    case TILE_FLOOR_INNER_NE:
+                        snprintf(buffer, sizeof(buffer), "FINE");
+                        break;
+                    case TILE_FLOOR_INNER_SW:
+                        snprintf(buffer, sizeof(buffer), "FISW");
+                        break;
+                    case TILE_FLOOR_INNER_SE:
+                        snprintf(buffer, sizeof(buffer), "FISE");
+                        break;
+                    case TILE_DOOR_N:
+                        snprintf(buffer, sizeof(buffer), "DN");
+                        break;
+                    case TILE_DOOR_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "DCNW");
+                        break;
+                    case TILE_DOOR_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "DCNE");
+                        break;
+                    case TILE_DOOR_S:
+                        snprintf(buffer, sizeof(buffer), "DS");
+                        break;
+                    case TILE_DOOR_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "DCSW");
+                        break;
+                    case TILE_DOOR_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "DCSE");
+                        break;
+                    case TILE_DOOR_W:
+                        snprintf(buffer, sizeof(buffer), "DW");
+                        break;
+                    case TILE_DOOR_CORNER_WN:
+                        snprintf(buffer, sizeof(buffer), "DCWN");
+                        break;
+                    case TILE_DOOR_CORNER_WS:
+                        snprintf(buffer, sizeof(buffer), "DCWS");
+                        break;
+                    case TILE_DOOR_E:
+                        snprintf(buffer, sizeof(buffer), "DE");
+                        break;
+                    case TILE_DOOR_CORNER_EN:
+                        snprintf(buffer, sizeof(buffer), "DCEN");
+                        break;
+                    case TILE_DOOR_CORNER_ES:
+                        snprintf(buffer, sizeof(buffer), "DCES");
+                        break;
+                    default:
+                        snprintf(buffer, sizeof(buffer), "?");
+                        break;
+                    }
+                    rdAddText(LAYER_DECALS, (Vector2){x * TILE_SIZE, y * TILE_SIZE}, buffer);
+                }
+            }
+        }
+    }
+
     // Draw the minimap
     minimapRender(state);
 

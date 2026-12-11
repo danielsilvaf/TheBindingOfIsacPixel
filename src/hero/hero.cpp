@@ -4,7 +4,7 @@
 #include <cstdio>
 #include "map/roomDesign.h"
 
-static int collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout);
+static int collidesWithWalls(st_GameState *state, Vector2 proposedPosition);
 static bool collidesWithDoor(Vector2 proposedPosition, Vector2 heroSize, e_Direction doorDirection);
 static bool isDoorBlocked(st_GameState *state, e_Direction dir);
 static bool collidesWithBlockedDoor(st_GameState *state, Vector2 position);
@@ -42,7 +42,7 @@ void Hero_Update(st_GameState *state)
             // Test in x Axis
             {
                 Vector2 testingPosition = {state->hero.posInRoom.x + moveAmmount.x, state->hero.posInRoom.y};
-                int wall = collidesWithWalls(testingPosition, state->hero.size, roomLayout);
+                int wall = collidesWithWalls(state, testingPosition);
                 if (wall == -1 &&
                     !collidesWithBlockedDoor(state, testingPosition))
                 {
@@ -53,14 +53,14 @@ void Hero_Update(st_GameState *state)
                     if (wall != -1)
                     {
                         // Align with the wall based on the collision index
-                        const st_CollisionBox &box = ROOM_DESIGN[roomLayout][wall];
+                        const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[wall];
                         if (moveAmmount.x > 0)
                         {
-                            state->hero.posInRoom.x = box.p1.x * TILE_SIZE - state->hero.size.x / 2;
+                            state->hero.posInRoom.x = object.cb.x1 * TILE_SIZE - state->hero.size.x / 2;
                         }
                         else if (moveAmmount.x < 0)
                         {
-                            state->hero.posInRoom.x = box.p1.x * TILE_SIZE + TILE_SIZE + state->hero.size.x / 2;
+                            state->hero.posInRoom.x = object.cb.x1 * TILE_SIZE + TILE_SIZE + state->hero.size.x / 2;
                         }
                     }
                 }
@@ -68,7 +68,7 @@ void Hero_Update(st_GameState *state)
             // Test in y Axis
             {
                 Vector2 testingPosition = {state->hero.posInRoom.x, state->hero.posInRoom.y + moveAmmount.y};
-                int wall = collidesWithWalls(testingPosition, state->hero.size, roomLayout);
+                int wall = collidesWithWalls(state, testingPosition);
                 if (wall == -1 &&
                     !collidesWithBlockedDoor(state, testingPosition))
                 {
@@ -79,14 +79,14 @@ void Hero_Update(st_GameState *state)
                     if (wall != -1)
                     {
                         // Align with the wall based on the collision index
-                        const st_CollisionBox &box = ROOM_DESIGN[roomLayout][wall];
+                        const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[wall];
                         if (moveAmmount.y > 0)
                         {
-                            state->hero.posInRoom.y = box.p1.y * TILE_SIZE - state->hero.size.y / 2;
+                            state->hero.posInRoom.y = object.cb.y1 * TILE_SIZE - state->hero.size.y / 2;
                         }
                         else if (moveAmmount.y < 0)
                         {
-                            state->hero.posInRoom.y = box.p1.y * TILE_SIZE + TILE_SIZE + state->hero.size.y / 2;
+                            state->hero.posInRoom.y = object.cb.y1 * TILE_SIZE + TILE_SIZE + state->hero.size.y / 2;
                         }
                     }
                 }
@@ -188,17 +188,24 @@ void Hero_Render(st_GameState *state)
     }
 }
 
-static int collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout)
+static int collidesWithWalls(st_GameState *state, Vector2 proposedPosition)
 {
-    Rectangle proposedRect = {proposedPosition.x - heroSize.x / 2, proposedPosition.y - heroSize.y / 2, heroSize.x, heroSize.y};
+    const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+    Rectangle proposedRect = {proposedPosition.x - state->hero.size.x / 2,
+                              proposedPosition.y - state->hero.size.y / 2,
+                              state->hero.size.x,
+                              state->hero.size.y};
     Rectangle r;
-    for (int i = 0; i < MAX_COLLISIONSBOX_PER_ROOM; ++i)
+    for (int i = 0; i < MAX_OBJECTS_PER_ROOM; ++i)
     {
-        const st_CollisionBox &box = ROOM_DESIGN[roomLayout][i];
-        r = {box.p1.x * TILE_SIZE, box.p1.y * TILE_SIZE, (box.p2.x - box.p1.x + 1) * TILE_SIZE, (box.p2.y - box.p1.y + 1) * TILE_SIZE};
-        if (CheckCollisionRecs(proposedRect, r))
+        const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[i];
+        if (object.type == OBJECT_WALL)
         {
-            return i; // Collision detected
+            r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+            if (CheckCollisionRecs(proposedRect, r))
+            {
+                return i; // Collision detected
+            }
         }
     }
     return -1; // No collision detected

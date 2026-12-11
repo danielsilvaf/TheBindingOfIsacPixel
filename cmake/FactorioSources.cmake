@@ -13,6 +13,7 @@ set(FACTORIO_GAME_LIB_SOURCES
     src/map/map.cpp
     src/map/mapGen.cpp
     src/hero/hero.cpp
+    src/map/roomDesign.cpp
     src/support/support.cpp
 )
 

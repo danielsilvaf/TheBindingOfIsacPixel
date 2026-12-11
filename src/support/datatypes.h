@@ -15,7 +15,7 @@
 #define DOOR_SIZE (TILE_SIZE * 1)
 #define DOOR_THICKNESS (5)
 #define SPAWN_TILES_FROM_EDGE (3)
-#define MAX_COLLISIONSBOX_PER_ROOM (16)
+#define MAX_OBJECTS_PER_ROOM (16)
 
 typedef enum e_RoomLayout
 {
@@ -63,15 +63,66 @@ typedef enum e_Direction
 typedef enum e_TileType
 {
     TILE_EMPTY = 0,
+
     TILE_WALL,
-    TILE_WALL_EXTERNAL_CORNER,
-    TILE_WALL_INTERNAL_CORNER,
+    TILE_WALL_CORNER_NW,
+    TILE_WALL_CORNER_NE,
+    TILE_WALL_CORNER_SW,
+    TILE_WALL_CORNER_SE,
+    TILE_WALL_VERTICAL_W,
+    TILE_WALL_VERTICAL_E,
+    TILE_WALL_HORIZONTAL_N,
+    TILE_WALL_HORIZONTAL_S,
+    TILE_WALL_PILLAR,
+    TILE_WALL_END_N,
+    TILE_WALL_END_S,
+    TILE_WALL_END_E,
+    TILE_WALL_END_W,
+    TILE_WALL_THIN_V,
+    TILE_WALL_THIN_H,
+    TILE_WALL_T_N,
+    TILE_WALL_T_S,
+    TILE_WALL_T_E,
+    TILE_WALL_T_W,
+
     TILE_FLOOR,
-    TILE_FLOOR_EXTERNAL_CORNER,
-    TILE_FLOOR_INTERNAL_CORNER,
-    TILE_DOOR,
+    TILE_FLOOR_CORNER_NW,
+    TILE_FLOOR_CORNER_NE,
+    TILE_FLOOR_CORNER_SW,
+    TILE_FLOOR_CORNER_SE,
+    TILE_FLOOR_VERTICAL_W,
+    TILE_FLOOR_VERTICAL_E,
+    TILE_FLOOR_HORIZONTAL_N,
+    TILE_FLOOR_HORIZONTAL_S,
+    TILE_FLOOR_INNER_NW,
+    TILE_FLOOR_INNER_NE,
+    TILE_FLOOR_INNER_SW,
+    TILE_FLOOR_INNER_SE,
+
+    TILE_DOOR_N,
+    TILE_DOOR_CORNER_NW,
+    TILE_DOOR_CORNER_NE,
+    TILE_DOOR_S,
+    TILE_DOOR_CORNER_SW,
+    TILE_DOOR_CORNER_SE,
+    TILE_DOOR_W,
+    TILE_DOOR_CORNER_WN,
+    TILE_DOOR_CORNER_WS,
+    TILE_DOOR_E,
+    TILE_DOOR_CORNER_EN,
+    TILE_DOOR_CORNER_ES,
+
     TILE_LIMIT
 } e_TileType;
+
+typedef enum e_ObjectType
+{
+    OBJECT_NONE = 0,
+    OBJECT_WALL,
+    OBJECT_ROCK,
+    OBJECT_WATER,
+    OBJECT_LIMIT
+} e_ObjectType;
 
 typedef struct st_MapGenTunning
 {
@@ -94,9 +145,17 @@ typedef struct st_RunStatistics
 
 typedef struct st_CollisionBox
 {
-    Vector2 p1;
-    Vector2 p2;
+    float x1;
+    float y1;
+    float x2;
+    float y2;
 } st_CollisionBox;
+
+typedef struct st_Objects
+{
+    st_CollisionBox cb;
+    e_ObjectType type;
+} st_Objects;
 
 typedef struct st_Hero
 {
@@ -135,6 +194,7 @@ typedef struct st_Room
     bool visited;
     bool blocked;
     e_TileType tileType[MAX_TILES];
+    st_Objects objects[MAX_OBJECTS_PER_ROOM];
 } st_Room;
 
 typedef struct st_FloorDefinition

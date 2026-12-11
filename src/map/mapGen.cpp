@@ -531,264 +531,72 @@ void getWaterTileRules(st_GameState *state, int roomIndex, Vector2 tile)
     state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
 }
 
-void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+// Exterior walls are the room border; they are always one tile thick and may have doors.
+static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
 {
-    Vector2 doorPosNorth = {9, 0};
-    Vector2 doorPosSouth = {9, 14};
-    Vector2 doorPosWest = {0, 7};
-    Vector2 doorPosEast = {18, 7};
-    // RULE: Internal Wall
-    {
-        if (tileMap.north &&
-            tileMap.south &&
-            tileMap.west &&
-            tileMap.east)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Vertical Wall With Left side open
-    {
-        if (tileMap.north &&
-            tileMap.south &&
-            !tileMap.west &&
-            (tileMap.east || tile.x + 1 >= MAX_TILES_X))
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_VERTICAL_W; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Vertical Wall With right side open
-    {
-        if (tileMap.north &&
-            tileMap.south &&
-            (tileMap.west || tile.x <= 0) &&
-            !tileMap.east)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_VERTICAL_E; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Horizontal Wall with botton side open
-    {
-        if ((tileMap.north || tile.y <= 0) &&
-            !tileMap.south &&
-            tileMap.west &&
-            tileMap.east)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_HORIZONTAL_S; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Horizontal Wall with top side open
-    {
-        if (!tileMap.north &&
-            (tileMap.south || tile.y + 1 >= MAX_TILES_Y) &&
-            tileMap.west &&
-            tileMap.east)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_HORIZONTAL_N; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Corner Wall NW (North-West)
-    {
-        if (!tileMap.north &&
-            tileMap.south &&
-            !tileMap.west &&
-            tileMap.east &&
-            !tileMap.southEast)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_CORNER_NW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Corner Wall NE (North-East)
-    {
-        if (!tileMap.north &&
-            tileMap.south &&
-            tileMap.west &&
-            !tileMap.east &&
-            !tileMap.southWest)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_CORNER_NE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Corner Wall SW (South-West)
-    {
-        if (tileMap.north &&
-            !tileMap.south &&
-            !tileMap.west &&
-            tileMap.east &&
-            !tileMap.northEast)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_CORNER_SW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Corner Wall SE (South-East)
-    {
-        if (tileMap.north &&
-            !tileMap.south &&
-            tileMap.west &&
-            !tileMap.east &&
-            !tileMap.northWest)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_WALL_CORNER_SE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall North Door West
-    {
-        if (!tileMap.north &&
-            !tileMap.south &&
-            tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosNorth.x - 1 &&
-            tile.y == doorPosNorth.y)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_NW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall North Door East
-    {
-        if (!tileMap.north &&
-            !tileMap.south &&
-            !tileMap.west &&
-            tileMap.east &&
-            tile.x == doorPosNorth.x + 1 &&
-            tile.y == doorPosNorth.y)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_NE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall South Door West
-    {
-        if (!tileMap.north &&
-            !tileMap.south &&
-            tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosSouth.x - 1 &&
-            tile.y == doorPosSouth.y)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_SW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall South Door East
-    {
-        if (!tileMap.north &&
-            !tileMap.south &&
-            !tileMap.west &&
-            tileMap.east &&
-            tile.x == doorPosSouth.x + 1 &&
-            tile.y == doorPosSouth.y)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_SE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall West Door North
-    {
-        if (tileMap.north &&
-            !tileMap.south &&
-            !tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosWest.x &&
-            tile.y == doorPosWest.y - 1)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_NW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall West Door South
-    {
-        if (!tileMap.north &&
-            tileMap.south &&
-            !tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosWest.x &&
-            tile.y == doorPosWest.y + 1)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_SW; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall East Door North
-    {
-        if (tileMap.north &&
-            !tileMap.south &&
-            !tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosEast.x &&
-            tile.y == doorPosEast.y - 1)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_NE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULE: Wall East Door South
-    {
-        if (!tileMap.north &&
-            tileMap.south &&
-            !tileMap.west &&
-            !tileMap.east &&
-            tile.x == doorPosEast.x &&
-            tile.y == doorPosEast.y + 1)
-        {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_CORNER_SE; // Mark the tile as floor corner for reference
-        }
-    }
-    // RULES: Thin walls, end caps, T-junctions and corners next to diagonal walls.
-    // Only applies when none of the rules above matched.
-    {
-        e_TileType &type = state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)];
-        if (type == TILE_EMPTY)
-        {
-            const int mask = (tileMap.north ? 1 : 0) | (tileMap.east ? 2 : 0) |
-                             (tileMap.south ? 4 : 0) | (tileMap.west ? 8 : 0);
-            switch (mask)
-            {
-            case 0:
-                type = TILE_WALL_PILLAR;
-                break;
-            case 1: // N
-                type = TILE_WALL_END_S;
-                break;
-            case 2: // E
-                type = TILE_WALL_END_W;
-                break;
-            case 4: // S
-                type = TILE_WALL_END_N;
-                break;
-            case 8: // W
-                type = TILE_WALL_END_E;
-                break;
-            case 5: // N+S
-                type = TILE_WALL_THIN_V;
-                break;
-            case 10: // E+W
-                type = TILE_WALL_THIN_H;
-                break;
-            case 6: // E+S
-                type = TILE_WALL_CORNER_NW;
-                break;
-            case 12: // S+W
-                type = TILE_WALL_CORNER_NE;
-                break;
-            case 3: // N+E
-                type = TILE_WALL_CORNER_SW;
-                break;
-            case 9: // N+W
-                type = TILE_WALL_CORNER_SE;
-                break;
-            case 11: // N+E+W
-                type = TILE_WALL_T_N;
-                break;
-            case 14: // E+S+W
-                type = TILE_WALL_T_S;
-                break;
-            case 7: // N+E+S
-                type = TILE_WALL_T_E;
-                break;
-            case 13: // N+S+W
-                type = TILE_WALL_T_W;
-                break;
-            default:
-                break;
-            }
-        }
-    }
+    const int lastX = MAX_TILES_X - 1;
+    const int lastY = MAX_TILES_Y - 1;
+    const int x = (int)tile.x;
+    const int y = (int)tile.y;
+    e_TileType type = TILE_EMPTY;
+
+    if (x == 0 && y == 0)
+        type = TILE_WALL_EXT_CORNER_NW;
+    else if (x == lastX && y == 0)
+        type = TILE_WALL_EXT_CORNER_NE;
+    else if (x == 0 && y == lastY)
+        type = TILE_WALL_EXT_CORNER_SW;
+    else if (x == lastX && y == lastY)
+        type = TILE_WALL_EXT_CORNER_SE;
+    else if (y == 0)
+        type = !tileMap.east ? TILE_WALL_EXT_INNER_CORNER_NE : (!tileMap.west ? TILE_WALL_EXT_INNER_CORNER_NW : TILE_WALL_EXT_HORIZONTAL_S);
+    else if (y == lastY)
+        type = !tileMap.east ? TILE_WALL_EXT_INNER_CORNER_SE : (!tileMap.west ? TILE_WALL_EXT_INNER_CORNER_SW : TILE_WALL_EXT_HORIZONTAL_N);
+    else if (x == 0)
+        type = !tileMap.south ? TILE_WALL_EXT_INNER_CORNER_NE : (!tileMap.north ? TILE_WALL_EXT_INNER_CORNER_SE : TILE_WALL_EXT_VERTICAL_E);
+    else if (x == lastX)
+        type = !tileMap.south ? TILE_WALL_EXT_INNER_CORNER_NW : (!tileMap.north ? TILE_WALL_EXT_INNER_CORNER_SW : TILE_WALL_EXT_VERTICAL_W);
+
+    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
 }
 
+// Interior walls are always one tile thick, so the shape only depends on the four wall neighbours.
+static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+{
+    const int mask = (tileMap.north ? 1 : 0) | (tileMap.east ? 2 : 0) | (tileMap.south ? 4 : 0) | (tileMap.west ? 8 : 0);
+    // Indexed by mask (N=1, E=2, S=4, W=8). The INNER_* corners are named after the diagonal that is floor.
+    static const e_TileType types[16] = {
+        TILE_WALL_INT_PILLAR,     // none
+        TILE_WALL_INT_END_S,      // N
+        TILE_WALL_INT_END_W,      // E
+        TILE_WALL_INT_CORNER_SW,  // N+E
+        TILE_WALL_INT_END_N,      // S
+        TILE_WALL_INT_VERTICAL,   // N+S
+        TILE_WALL_INT_CORNER_NW,  // E+S
+        TILE_WALL_INT_T_W,        // N+E+S (free W)
+        TILE_WALL_INT_END_E,      // W
+        TILE_WALL_INT_CORNER_SE,  // N+W
+        TILE_WALL_INT_HORIZONTAL, // E+W
+        TILE_WALL_INT_T_S,        // N+E+W (free S)
+        TILE_WALL_INT_CORNER_NE,  // S+W
+        TILE_WALL_INT_T_E,        // N+S+W (free E)
+        TILE_WALL_INT_T_N,        // E+S+W (free N)
+        TILE_WALL_INT_CROSS};     // all
+    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = types[mask];
+}
+
+void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+{
+    const bool isExterior = tile.x == 0 || tile.y == 0 || tile.x == MAX_TILES_X - 1 || tile.y == MAX_TILES_Y - 1;
+    if (isExterior)
+    {
+        getExteriorWallTileRules(state, tileMap, roomIndex, tile);
+    }
+    else
+    {
+        getInteriorWallTileRules(state, tileMap, roomIndex, tile);
+    }
+}
 void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
 {
     // RULE: Internal floor tile

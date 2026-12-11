@@ -6,10 +6,10 @@
 #include <random>
 #include "roomDesign.h"
 #include "mapDesign.h"
-#include <chrono>
 #include <cstring>
 
 static void minimapRender(st_GameState *state);
+static SpriteID Map_GetSpriteForTile(e_TileType tileType);
 
 void Map_Init(st_GameState *state)
 {
@@ -40,6 +40,20 @@ void Map_Render(st_GameState *state)
         // Render the player at their current position in the room
         // rdAddRect(LAYER_BACKGROUND, {0, 0, ROOM_SIZE_X, ROOM_SIZE_Y}, {.color = DARKGRAY, .filled = true});
         // rdAddSprite(LAYER_BACKGROUND, SPRITE_MAP_1, {0, 0});
+        int indexInLevel = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+        for (int x = 0; x < MAX_TILES_X; ++x)
+        {
+            for (int y = 0; y < MAX_TILES_Y; ++y)
+            {
+                int tileIndex = y * MAX_TILES_X + x;
+                e_TileType tileType = state->floor.rooms[indexInLevel].tileType[tileIndex];
+                SpriteID sprite = Map_GetSpriteForTile(tileType);
+                if (tileType >= TILE_WALL_EXT_CORNER_NW && tileType <= TILE_WALL_INT_CORNER_SE)
+                {
+                    rdAddSprite(LAYER_BACKGROUND, sprite, {x * TILE_SIZE, y * TILE_SIZE});
+                }
+            }
+        }
     }
 
     // Draw doors to other rooms
@@ -90,7 +104,7 @@ void Map_Render(st_GameState *state)
             if (object.type == OBJECT_WALL)
             {
                 Rectangle r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
-                rdAddRect(LAYER_OBJECTS, r, {.color = {255, 0, 0, 95}, .filled = true});
+                // rdAddRect(LAYER_OBJECTS, r, {.color = {255, 0, 0, 95}, .filled = true});
             }
             else if (object.type == OBJECT_ROCK)
             {
@@ -120,80 +134,104 @@ void Map_Render(st_GameState *state)
                     case TILE_EMPTY:
                         snprintf(buffer, sizeof(buffer), "E");
                         break;
-                    case TILE_WALL:
-                        snprintf(buffer, sizeof(buffer), "W");
+                    case TILE_WALL_EXT_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "ECNW");
                         break;
-                    case TILE_WALL_CORNER_NW:
-                        snprintf(buffer, sizeof(buffer), "NW");
+                    case TILE_WALL_EXT_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "ECNE");
                         break;
-                    case TILE_WALL_CORNER_NE:
-                        snprintf(buffer, sizeof(buffer), "NE");
+                    case TILE_WALL_EXT_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "ECSW");
                         break;
-                    case TILE_WALL_CORNER_SW:
-                        snprintf(buffer, sizeof(buffer), "SW");
+                    case TILE_WALL_EXT_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "ECSE");
                         break;
-                    case TILE_WALL_CORNER_SE:
-                        snprintf(buffer, sizeof(buffer), "SE");
+                    case TILE_WALL_EXT_VERTICAL_W:
+                        snprintf(buffer, sizeof(buffer), "EVW");
                         break;
-                    case TILE_WALL_VERTICAL_W:
-                        snprintf(buffer, sizeof(buffer), "VW");
+                    case TILE_WALL_EXT_VERTICAL_E:
+                        snprintf(buffer, sizeof(buffer), "EVE");
                         break;
-                    case TILE_WALL_VERTICAL_E:
-                        snprintf(buffer, sizeof(buffer), "VE");
+                    case TILE_WALL_EXT_HORIZONTAL_N:
+                        snprintf(buffer, sizeof(buffer), "EHN");
                         break;
-                    case TILE_WALL_HORIZONTAL_N:
-                        snprintf(buffer, sizeof(buffer), "HN");
+                    case TILE_WALL_EXT_HORIZONTAL_S:
+                        snprintf(buffer, sizeof(buffer), "EHS");
                         break;
-                    case TILE_WALL_HORIZONTAL_S:
-                        snprintf(buffer, sizeof(buffer), "HS");
+                    case TILE_WALL_EXT_INNER_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "EINW");
                         break;
-                    case TILE_WALL_PILLAR:
-                        snprintf(buffer, sizeof(buffer), "WP");
+                    case TILE_WALL_EXT_INNER_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "EINE");
                         break;
-                    case TILE_WALL_END_N:
-                        snprintf(buffer, sizeof(buffer), "ENDN");
+                    case TILE_WALL_EXT_INNER_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "EISW");
                         break;
-                    case TILE_WALL_END_S:
-                        snprintf(buffer, sizeof(buffer), "ENDS");
+                    case TILE_WALL_EXT_INNER_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "EISE");
                         break;
-                    case TILE_WALL_END_E:
-                        snprintf(buffer, sizeof(buffer), "ENDE");
+                    case TILE_WALL_INT_CROSS:
+                        snprintf(buffer, sizeof(buffer), "IX");
                         break;
-                    case TILE_WALL_END_W:
-                        snprintf(buffer, sizeof(buffer), "ENDW");
+                    case TILE_WALL_INT_CORNER_NW:
+                        snprintf(buffer, sizeof(buffer), "ICNW");
                         break;
-                    case TILE_WALL_THIN_V:
-                        snprintf(buffer, sizeof(buffer), "TV");
+                    case TILE_WALL_INT_CORNER_NE:
+                        snprintf(buffer, sizeof(buffer), "ICNE");
                         break;
-                    case TILE_WALL_THIN_H:
-                        snprintf(buffer, sizeof(buffer), "TH");
+                    case TILE_WALL_INT_CORNER_SW:
+                        snprintf(buffer, sizeof(buffer), "ICSW");
                         break;
-                    case TILE_WALL_T_N:
-                        snprintf(buffer, sizeof(buffer), "TN");
+                    case TILE_WALL_INT_CORNER_SE:
+                        snprintf(buffer, sizeof(buffer), "ICSE");
                         break;
-                    case TILE_WALL_T_S:
-                        snprintf(buffer, sizeof(buffer), "TS");
+                    case TILE_WALL_INT_PILLAR:
+                        snprintf(buffer, sizeof(buffer), "IP");
                         break;
-                    case TILE_WALL_T_E:
-                        snprintf(buffer, sizeof(buffer), "TE");
+                    case TILE_WALL_INT_END_N:
+                        snprintf(buffer, sizeof(buffer), "IEN");
                         break;
-                    case TILE_WALL_T_W:
-                        snprintf(buffer, sizeof(buffer), "TW");
+                    case TILE_WALL_INT_END_S:
+                        snprintf(buffer, sizeof(buffer), "IES");
+                        break;
+                    case TILE_WALL_INT_END_E:
+                        snprintf(buffer, sizeof(buffer), "IEE");
+                        break;
+                    case TILE_WALL_INT_END_W:
+                        snprintf(buffer, sizeof(buffer), "IEW");
+                        break;
+                    case TILE_WALL_INT_VERTICAL:
+                        snprintf(buffer, sizeof(buffer), "IV");
+                        break;
+                    case TILE_WALL_INT_HORIZONTAL:
+                        snprintf(buffer, sizeof(buffer), "IH");
+                        break;
+                    case TILE_WALL_INT_T_N:
+                        snprintf(buffer, sizeof(buffer), "ITN");
+                        break;
+                    case TILE_WALL_INT_T_S:
+                        snprintf(buffer, sizeof(buffer), "ITS");
+                        break;
+                    case TILE_WALL_INT_T_E:
+                        snprintf(buffer, sizeof(buffer), "ITE");
+                        break;
+                    case TILE_WALL_INT_T_W:
+                        snprintf(buffer, sizeof(buffer), "ITW");
                         break;
                     case TILE_FLOOR:
                         snprintf(buffer, sizeof(buffer), "F");
                         break;
                     case TILE_FLOOR_CORNER_NW:
-                        snprintf(buffer, sizeof(buffer), "FNW");
+                        snprintf(buffer, sizeof(buffer), "FCNW");
                         break;
                     case TILE_FLOOR_CORNER_NE:
-                        snprintf(buffer, sizeof(buffer), "FNE");
+                        snprintf(buffer, sizeof(buffer), "FCNE");
                         break;
                     case TILE_FLOOR_CORNER_SW:
-                        snprintf(buffer, sizeof(buffer), "FSW");
+                        snprintf(buffer, sizeof(buffer), "FCSW");
                         break;
                     case TILE_FLOOR_CORNER_SE:
-                        snprintf(buffer, sizeof(buffer), "FSE");
+                        snprintf(buffer, sizeof(buffer), "FCSE");
                         break;
                     case TILE_FLOOR_VERTICAL_W:
                         snprintf(buffer, sizeof(buffer), "FVW");
@@ -220,82 +258,58 @@ void Map_Render(st_GameState *state)
                         snprintf(buffer, sizeof(buffer), "FISE");
                         break;
                     case TILE_WATER:
-                        snprintf(buffer, sizeof(buffer), "WA");
+                        snprintf(buffer, sizeof(buffer), "A");
                         break;
                     case TILE_WATER_N:
-                        snprintf(buffer, sizeof(buffer), "WAN");
+                        snprintf(buffer, sizeof(buffer), "AN");
                         break;
                     case TILE_WATER_S:
-                        snprintf(buffer, sizeof(buffer), "WAS");
+                        snprintf(buffer, sizeof(buffer), "AS");
                         break;
                     case TILE_WATER_E:
-                        snprintf(buffer, sizeof(buffer), "WAE");
+                        snprintf(buffer, sizeof(buffer), "AE");
                         break;
                     case TILE_WATER_W:
-                        snprintf(buffer, sizeof(buffer), "WAW");
+                        snprintf(buffer, sizeof(buffer), "AW");
                         break;
                     case TILE_WATER_CORNER_NW:
-                        snprintf(buffer, sizeof(buffer), "WCNW");
+                        snprintf(buffer, sizeof(buffer), "ACNW");
                         break;
                     case TILE_WATER_CORNER_NE:
-                        snprintf(buffer, sizeof(buffer), "WCNE");
+                        snprintf(buffer, sizeof(buffer), "ACNE");
                         break;
                     case TILE_WATER_CORNER_SW:
-                        snprintf(buffer, sizeof(buffer), "WCSW");
+                        snprintf(buffer, sizeof(buffer), "ACSW");
                         break;
                     case TILE_WATER_CORNER_SE:
-                        snprintf(buffer, sizeof(buffer), "WCSE");
+                        snprintf(buffer, sizeof(buffer), "ACSE");
                         break;
                     case TILE_WATER_INNER_NW:
-                        snprintf(buffer, sizeof(buffer), "WINW");
+                        snprintf(buffer, sizeof(buffer), "AINW");
                         break;
                     case TILE_WATER_INNER_NE:
-                        snprintf(buffer, sizeof(buffer), "WINE");
+                        snprintf(buffer, sizeof(buffer), "AINE");
                         break;
                     case TILE_WATER_INNER_SW:
-                        snprintf(buffer, sizeof(buffer), "WISW");
+                        snprintf(buffer, sizeof(buffer), "AISW");
                         break;
                     case TILE_WATER_INNER_SE:
-                        snprintf(buffer, sizeof(buffer), "WISE");
+                        snprintf(buffer, sizeof(buffer), "AISE");
                         break;
                     case TILE_WATER_NARROW:
-                        snprintf(buffer, sizeof(buffer), "WNAR");
+                        snprintf(buffer, sizeof(buffer), "ANAR");
                         break;
                     case TILE_DOOR_N:
                         snprintf(buffer, sizeof(buffer), "DN");
                         break;
-                    case TILE_DOOR_CORNER_NW:
-                        snprintf(buffer, sizeof(buffer), "DCNW");
-                        break;
-                    case TILE_DOOR_CORNER_NE:
-                        snprintf(buffer, sizeof(buffer), "DCNE");
-                        break;
                     case TILE_DOOR_S:
                         snprintf(buffer, sizeof(buffer), "DS");
-                        break;
-                    case TILE_DOOR_CORNER_SW:
-                        snprintf(buffer, sizeof(buffer), "DCSW");
-                        break;
-                    case TILE_DOOR_CORNER_SE:
-                        snprintf(buffer, sizeof(buffer), "DCSE");
                         break;
                     case TILE_DOOR_W:
                         snprintf(buffer, sizeof(buffer), "DW");
                         break;
-                    case TILE_DOOR_CORNER_WN:
-                        snprintf(buffer, sizeof(buffer), "DCWN");
-                        break;
-                    case TILE_DOOR_CORNER_WS:
-                        snprintf(buffer, sizeof(buffer), "DCWS");
-                        break;
                     case TILE_DOOR_E:
                         snprintf(buffer, sizeof(buffer), "DE");
-                        break;
-                    case TILE_DOOR_CORNER_EN:
-                        snprintf(buffer, sizeof(buffer), "DCEN");
-                        break;
-                    case TILE_DOOR_CORNER_ES:
-                        snprintf(buffer, sizeof(buffer), "DCES");
                         break;
                     case TILE_ROCK:
                         snprintf(buffer, sizeof(buffer), "ROCK");
@@ -446,4 +460,133 @@ void Map_SetBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked)
 {
     int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
     state->floor.rooms[index].blocked = blocked;
+}
+
+static SpriteID Map_GetSpriteForTile(e_TileType tileType)
+{
+    switch (tileType)
+    {
+    case TILE_WALL_EXT_CORNER_NW:
+        return SPRITE_WALL_EXT_CORNER_NW;
+    case TILE_WALL_EXT_CORNER_NE:
+        return SPRITE_WALL_EXT_CORNER_NE;
+    case TILE_WALL_EXT_CORNER_SW:
+        return SPRITE_WALL_EXT_CORNER_SW;
+    case TILE_WALL_EXT_CORNER_SE:
+        return SPRITE_WALL_EXT_CORNER_SE;
+    case TILE_WALL_EXT_VERTICAL_W:
+        return SPRITE_WALL_EXT_VERTICAL_W;
+    case TILE_WALL_EXT_VERTICAL_E:
+        return SPRITE_WALL_EXT_VERTICAL_E;
+    case TILE_WALL_EXT_HORIZONTAL_N:
+        return SPRITE_WALL_EXT_HORIZONTAL_N;
+    case TILE_WALL_EXT_HORIZONTAL_S:
+        return SPRITE_WALL_EXT_HORIZONTAL_S;
+    case TILE_WALL_EXT_INNER_CORNER_NW:
+        return SPRITE_WALL_EXT_INNER_CORNER_NW;
+    case TILE_WALL_EXT_INNER_CORNER_NE:
+        return SPRITE_WALL_EXT_INNER_CORNER_NE;
+    case TILE_WALL_EXT_INNER_CORNER_SW:
+        return SPRITE_WALL_EXT_INNER_CORNER_SW;
+    case TILE_WALL_EXT_INNER_CORNER_SE:
+        return SPRITE_WALL_EXT_INNER_CORNER_SE;
+    case TILE_WALL_INT_PILLAR:
+        return SPRITE_WALL_INT_PILLAR;
+    case TILE_WALL_INT_END_N:
+        return SPRITE_WALL_INT_END_N;
+    case TILE_WALL_INT_END_S:
+        return SPRITE_WALL_INT_END_S;
+    case TILE_WALL_INT_END_E:
+        return SPRITE_WALL_INT_END_E;
+    case TILE_WALL_INT_END_W:
+        return SPRITE_WALL_INT_END_W;
+    case TILE_WALL_INT_VERTICAL:
+        return SPRITE_WALL_INT_THIN_V;
+    case TILE_WALL_INT_HORIZONTAL:
+        return SPRITE_WALL_INT_THIN_H;
+    case TILE_WALL_INT_T_N:
+        return SPRITE_WALL_INT_T_N;
+    case TILE_WALL_INT_T_S:
+        return SPRITE_WALL_INT_T_S;
+    case TILE_WALL_INT_T_E:
+        return SPRITE_WALL_INT_T_E;
+    case TILE_WALL_INT_T_W:
+        return SPRITE_WALL_INT_T_W;
+    case TILE_WALL_INT_CROSS:
+        return SPRITE_WALL_INT_CROSS;
+    case TILE_WALL_INT_CORNER_NW:
+        return SPRITE_WALL_INT_CORNER_NW;
+    case TILE_WALL_INT_CORNER_NE:
+        return SPRITE_WALL_INT_CORNER_NE;
+    case TILE_WALL_INT_CORNER_SW:
+        return SPRITE_WALL_INT_CORNER_SW;
+    case TILE_WALL_INT_CORNER_SE:
+        return SPRITE_WALL_INT_CORNER_SE;
+    case TILE_FLOOR:
+        return SPRITE_FLOOR;
+    case TILE_FLOOR_CORNER_NW:
+        return SPRITE_FLOOR_CORNER_NW;
+    case TILE_FLOOR_CORNER_NE:
+        return SPRITE_FLOOR_CORNER_NE;
+    case TILE_FLOOR_CORNER_SW:
+        return SPRITE_FLOOR_CORNER_SW;
+    case TILE_FLOOR_CORNER_SE:
+        return SPRITE_FLOOR_CORNER_SE;
+    case TILE_FLOOR_VERTICAL_W:
+        return SPRITE_FLOOR_VERTICAL_W;
+    case TILE_FLOOR_VERTICAL_E:
+        return SPRITE_FLOOR_VERTICAL_E;
+    case TILE_FLOOR_HORIZONTAL_N:
+        return SPRITE_FLOOR_HORIZONTAL_N;
+    case TILE_FLOOR_HORIZONTAL_S:
+        return SPRITE_FLOOR_HORIZONTAL_S;
+    case TILE_FLOOR_INNER_NW:
+        return SPRITE_FLOOR_INNER_NW;
+    case TILE_FLOOR_INNER_NE:
+        return SPRITE_FLOOR_INNER_NE;
+    case TILE_FLOOR_INNER_SW:
+        return SPRITE_FLOOR_INNER_SW;
+    case TILE_FLOOR_INNER_SE:
+        return SPRITE_FLOOR_INNER_SE;
+    case TILE_DOOR_N:
+        return SPRITE_DOOR_N;
+    case TILE_DOOR_S:
+        return SPRITE_DOOR_S;
+    case TILE_DOOR_W:
+        return SPRITE_DOOR_W;
+    case TILE_DOOR_E:
+        return SPRITE_DOOR_E;
+    case TILE_WATER:
+        return SPRITE_WATER;
+    case TILE_WATER_N:
+        return SPRITE_WATER_N;
+    case TILE_WATER_S:
+        return SPRITE_WATER_S;
+    case TILE_WATER_E:
+        return SPRITE_WATER_E;
+    case TILE_WATER_W:
+        return SPRITE_WATER_W;
+    case TILE_WATER_CORNER_NW:
+        return SPRITE_WATER_CORNER_NW;
+    case TILE_WATER_CORNER_NE:
+        return SPRITE_WATER_CORNER_NE;
+    case TILE_WATER_CORNER_SW:
+        return SPRITE_WATER_CORNER_SW;
+    case TILE_WATER_CORNER_SE:
+        return SPRITE_WATER_CORNER_SE;
+    case TILE_WATER_INNER_NW:
+        return SPRITE_WATER_INNER_NW;
+    case TILE_WATER_INNER_NE:
+        return SPRITE_WATER_INNER_NE;
+    case TILE_WATER_INNER_SW:
+        return SPRITE_WATER_INNER_SW;
+    case TILE_WATER_INNER_SE:
+        return SPRITE_WATER_INNER_SE;
+    case TILE_WATER_NARROW:
+        return SPRITE_WATER_NARROW;
+    case TILE_ROCK:
+        return SPRITE_ROCK;
+    default:
+        return SPRITE_NONE;
+    }
 }

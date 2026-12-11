@@ -112,8 +112,10 @@ static void roomDesignNSEW(e_RoomType type, st_Objects *objects)
          {{10, 14, 18, 14}, OBJECT_WALL},
          {{18, 0, 18, 6}, OBJECT_WALL},
          {{18, 8, 18, 14}, OBJECT_WALL},
-         {{4, 4, 6, 4}, OBJECT_WALL},
-         {{3, 5, 4, 5}, OBJECT_WALL}},
+         {{3, 4, 7, 4}, OBJECT_WALL},
+         {{4, 3, 4, 5}, OBJECT_WALL},
+         {{6, 5, 6, 5}, OBJECT_WALL},
+         {{13, 10, 13, 10}, OBJECT_WALL}},
         {// Option 2: same doors, with a internal rocks
          {{0, 0, 8, 0}, OBJECT_WALL},
          {{10, 0, 18, 0}, OBJECT_WALL},

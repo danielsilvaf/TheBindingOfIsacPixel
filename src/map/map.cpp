@@ -15,9 +15,7 @@ void Map_Init(st_GameState *state)
 {
     if (!state->options.hotReload)
     {
-        memset(state->level.mapDefinition.map, 0, sizeof(state->level.mapDefinition.map));
-        memset(state->level.mapDefinition.visited, 0, sizeof(state->level.mapDefinition.visited));
-        memset(state->level.mapDefinition.blocked, 0, sizeof(state->level.mapDefinition.blocked));
+        memset(state->floor.rooms, 0, sizeof(state->floor.rooms));
         if (!MapGen_Generate(state, std::random_device{}(), MAP_3_TUNNING))
         {
             SM_ERROR("Could not generate a map within the requested room count");
@@ -40,7 +38,7 @@ void Map_Render(st_GameState *state)
     // Draw room
     {
         // Render the player at their current position in the room
-        // rdAddRect(LAYER_BACKGROUND, {0, 0, ROOM_SIZE, ROOM_SIZE}, {.color = DARKGRAY, .filled = true});
+        // rdAddRect(LAYER_BACKGROUND, {0, 0, ROOM_SIZE_X, ROOM_SIZE_Y}, {.color = DARKGRAY, .filled = true});
         // rdAddSprite(LAYER_BACKGROUND, SPRITE_MAP_1, {0, 0});
     }
 
@@ -55,7 +53,7 @@ void Map_Render(st_GameState *state)
             {
                 doorColor = PURPLE;
             }
-            rdAddRect(LAYER_OBJECTS, {ROOM_SIZE / 2 - DOOR_SIZE / 2, 0, DOOR_SIZE, doorThickness}, {.color = doorColor, .filled = true});
+            rdAddRect(LAYER_OBJECTS, Map_GetDoor(DIR_UP), {.color = doorColor, .filled = true});
         }
         if (Map_CanMove(state, DIR_DOWN))
         {
@@ -63,7 +61,7 @@ void Map_Render(st_GameState *state)
             {
                 doorColor = PURPLE;
             }
-            rdAddRect(LAYER_OBJECTS, {ROOM_SIZE / 2 - DOOR_SIZE / 2, ROOM_SIZE - doorThickness, DOOR_SIZE, doorThickness}, {.color = doorColor, .filled = true});
+            rdAddRect(LAYER_OBJECTS, Map_GetDoor(DIR_DOWN), {.color = doorColor, .filled = true});
         }
         if (Map_CanMove(state, DIR_LEFT))
         {
@@ -71,7 +69,7 @@ void Map_Render(st_GameState *state)
             {
                 doorColor = PURPLE;
             }
-            rdAddRect(LAYER_OBJECTS, {0, ROOM_SIZE / 2 - DOOR_SIZE / 2, doorThickness, DOOR_SIZE}, {.color = doorColor, .filled = true});
+            rdAddRect(LAYER_OBJECTS, Map_GetDoor(DIR_LEFT), {.color = doorColor, .filled = true});
         }
         if (Map_CanMove(state, DIR_RIGHT))
         {
@@ -79,14 +77,14 @@ void Map_Render(st_GameState *state)
             {
                 doorColor = PURPLE;
             }
-            rdAddRect(LAYER_OBJECTS, {ROOM_SIZE - doorThickness, ROOM_SIZE / 2 - DOOR_SIZE / 2, doorThickness, DOOR_SIZE}, {.color = doorColor, .filled = true});
+            rdAddRect(LAYER_OBJECTS, Map_GetDoor(DIR_RIGHT), {.color = doorColor, .filled = true});
         }
     }
 
     // Draw bounding box around the room
     {
-        const int currentRoomIndex = state->hero.indexInLevel.y * state->level.width + state->hero.indexInLevel.x;
-        const e_RoomLayout roomLayout = state->level.roomLayouts[currentRoomIndex];
+        const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+        const e_RoomLayout roomLayout = state->floor.rooms[currentRoomIndex].layout;
         for (int i = 0; i < MAX_COLLISIONSBOX_PER_ROOM; ++i)
         {
             const st_CollisionBox &box = ROOM_DESIGN[roomLayout][i];
@@ -101,13 +99,13 @@ void Map_Render(st_GameState *state)
     {
         if (state->options.debugEnabled)
         {
-            for (int x = 0; x <= ROOM_SIZE; x += TILE_SIZE * 2)
+            for (int x = 0; x <= ROOM_SIZE_X; x += TILE_SIZE)
             {
-                rdAddLine(LAYER_UI, {x, 0}, {x, ROOM_SIZE}, {.color = Color{200, 200, 200, 123}});
+                rdAddLine(LAYER_UI, {x, 0}, {x, ROOM_SIZE_Y}, {.color = Color{200, 200, 200, 123}});
             }
-            for (int y = 0; y <= ROOM_SIZE; y += TILE_SIZE * 2)
+            for (int y = 0; y <= ROOM_SIZE_Y; y += TILE_SIZE)
             {
-                rdAddLine(LAYER_UI, {0, y}, {ROOM_SIZE, y}, {.color = Color{200, 200, 200, 123}});
+                rdAddLine(LAYER_UI, {0, y}, {ROOM_SIZE_X, y}, {.color = Color{200, 200, 200, 123}});
             }
         }
     }
@@ -115,17 +113,17 @@ void Map_Render(st_GameState *state)
 
 bool Map_CanMove(st_GameState *state, e_Direction direction)
 {
-    const int playerIndex = state->hero.indexInLevel.y * state->level.width + state->hero.indexInLevel.x;
+    const int playerIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
     switch (direction)
     {
     case DIR_UP:
-        return (state->hero.indexInLevel.y > 0 && state->level.mapDefinition.map[playerIndex - state->level.width] != ROOM_EMPTY);
+        return (state->hero.indexInLevel.y > 0 && state->floor.rooms[playerIndex - state->floor.width].type != ROOM_EMPTY);
     case DIR_DOWN:
-        return (state->hero.indexInLevel.y < state->level.height - 1 && state->level.mapDefinition.map[playerIndex + state->level.width] != ROOM_EMPTY);
+        return (state->hero.indexInLevel.y < state->floor.height - 1 && state->floor.rooms[playerIndex + state->floor.width].type != ROOM_EMPTY);
     case DIR_LEFT:
-        return (state->hero.indexInLevel.x > 0 && state->level.mapDefinition.map[playerIndex - 1] != ROOM_EMPTY);
+        return (state->hero.indexInLevel.x > 0 && state->floor.rooms[playerIndex - 1].type != ROOM_EMPTY);
     case DIR_RIGHT:
-        return (state->hero.indexInLevel.x < state->level.width - 1 && state->level.mapDefinition.map[playerIndex + 1] != ROOM_EMPTY);
+        return (state->hero.indexInLevel.x < state->floor.width - 1 && state->floor.rooms[playerIndex + 1].type != ROOM_EMPTY);
     default:
         return false;
     }
@@ -134,15 +132,15 @@ bool Map_CanMove(st_GameState *state, e_Direction direction)
 static void minimapRender(st_GameState *state)
 {
     // Render the minimap here
-    static const int availableSize = 1280 - ROOM_SIZE;
+    static const int availableSize = state->runtime.config.video.screenWidth - ROOM_SIZE_X;
     static const int tileSize = availableSize / MAX_ROOMS_X;
     static const int playerSize = tileSize / 4;
-    static const Vector2 offset = {ROOM_SIZE, 0};
+    static const Vector2 offset = {ROOM_SIZE_X, 0};
     // Loop through each room in the level
     {
-        for (int y = 0; y < state->level.height; ++y)
+        for (int y = 0; y < state->floor.height; ++y)
         {
-            for (int x = 0; x < state->level.width; ++x)
+            for (int x = 0; x < state->floor.width; ++x)
             {
                 e_RoomType roomType = Map_GetRoomType(state, (Vector2){x, y});
                 if (roomType != ROOM_EMPTY)
@@ -184,10 +182,10 @@ static void minimapRender(st_GameState *state)
 
     // Draw external boarder of minimap
     {
-        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->level.width * tileSize, offset.y}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->level.width * tileSize, offset.y}, {offset.x + state->level.width * tileSize, offset.y + state->level.height * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->level.width * tileSize, offset.y + state->level.height * tileSize}, {offset.x, offset.y + state->level.height * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x, offset.y + state->level.height * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->floor.width * tileSize, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->floor.width * tileSize, offset.y}, {offset.x + state->floor.width * tileSize, offset.y + state->floor.height * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->floor.width * tileSize, offset.y + state->floor.height * tileSize}, {offset.x, offset.y + state->floor.height * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y + state->floor.height * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
     }
 
     // Render the player's position on the minimap
@@ -198,36 +196,36 @@ static void minimapRender(st_GameState *state)
 
 e_RoomType Map_GetRoomType(st_GameState *state, Vector2 indexInLevel)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    return (e_RoomType)state->level.mapDefinition.map[index];
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    return (e_RoomType)state->floor.rooms[index].type;
 }
 
 void Map_SetRoomType(st_GameState *state, Vector2 indexInLevel, e_RoomType data)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    state->level.mapDefinition.map[index] = data;
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    state->floor.rooms[index].type = data;
 }
 
 bool Map_GetVisited(st_GameState *state, Vector2 indexInLevel)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    return state->level.mapDefinition.visited[index];
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    return state->floor.rooms[index].visited;
 }
 
 void Map_SetVisited(st_GameState *state, Vector2 indexInLevel, bool visited)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    state->level.mapDefinition.visited[index] = visited;
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    state->floor.rooms[index].visited = visited;
 }
 
 bool Map_GetBlocked(st_GameState *state, Vector2 indexInLevel)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    return state->level.mapDefinition.blocked[index];
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    return state->floor.rooms[index].blocked;
 }
 
 void Map_SetBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked)
 {
-    int index = (int)(indexInLevel.y * state->level.width + indexInLevel.x);
-    state->level.mapDefinition.blocked[index] = blocked;
+    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
+    state->floor.rooms[index].blocked = blocked;
 }

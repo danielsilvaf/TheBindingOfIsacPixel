@@ -368,9 +368,9 @@ bool placeBlacksmith()
 
 void writeLevel(st_GameState *state)
 {
-    st_LevelData *level = &state->level;
-    level->width = MAX_ROOMS_X;
-    level->height = MAX_ROOMS_Y;
+    st_FloorDefinition *floor = &state->floor;
+    floor->width = MAX_ROOMS_X;
+    floor->height = MAX_ROOMS_Y;
 
     for (int y = 0; y < MAX_ROOMS_Y; ++y)
     {
@@ -378,7 +378,7 @@ void writeLevel(st_GameState *state)
         {
             Vector2 room = {x, y};
             int index = indexOf(room);
-            level->mapDefinition.map[index] = mapGen.rooms[index];
+            floor->rooms[index].type = mapGen.rooms[index];
 
             int mask = 0;
 
@@ -406,7 +406,46 @@ void writeLevel(st_GameState *state)
             {
                 Map_SetBlocked(state, room, true);
             }
-            level->roomLayouts[index] = layouts[mask];
+            floor->rooms[index].layout = layouts[mask];
+        }
+    }
+}
+
+void generateTiles(st_GameState *state)
+{
+    st_FloorDefinition *floor = &state->floor;
+    for (int y = 0; y < MAX_ROOMS_Y; ++y)
+    {
+        for (int x = 0; x < MAX_ROOMS_X; ++x)
+        {
+            Vector2 room = {x, y};
+            int index = indexOf(room);
+            st_Room *currentRoom = &floor->rooms[index];
+            if (currentRoom->type == ROOM_EMPTY)
+            {
+                continue;
+            }
+            // We known that the current room is not empty, so we can proceed with tile generation.
+            // Loop through each tile in the room and generate it based on the room layout.
+            for (int ty = 0; ty < MAX_TILES_Y; ++ty)
+            {
+                for (int tx = 0; tx < MAX_TILES_X; ++tx)
+                {
+                    int tileIndex = ty * MAX_TILES_X + tx;
+                    // Check if tile is inside of bounding box for room layout. If so we kown that is a wall
+                    if (tx == 0 || tx == MAX_TILES_X - 1 || ty == 0 || ty == MAX_TILES_Y - 1)
+                    {
+                        // We known this tile is a wall. Need to check if it is a external corner,
+                        // internal corner, or just a regular wall by searching the neighboring tiles.
+
+                        currentRoom->tileType[tileIndex] = TILE_WALL;
+                        continue;
+                    }
+
+                    // Here you can set the tile type based on the room layout or other criteria.
+                    // currentRoom->tileType[tileIndex] = TILE_FLOOR; // Example: set all tiles to floor.
+                }
+            }
         }
     }
 }
@@ -476,7 +515,7 @@ bool MapGen_Generate(st_GameState *state, unsigned int seed, const st_MapGenTunn
                 // continue;
             }
         }
-
+        generateTiles(state);
         writeLevel(state);
         return true;
     }

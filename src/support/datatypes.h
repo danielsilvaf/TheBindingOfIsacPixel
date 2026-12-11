@@ -6,12 +6,13 @@
 #define MAX_ROOMS_Y (20)
 #define MAX_ROOMS (MAX_ROOMS_X * MAX_ROOMS_Y)
 
-#define MAX_TILES_X (32)
-#define MAX_TILES_Y (32)
+#define MAX_TILES_X (19)
+#define MAX_TILES_Y (15)
 #define MAX_TILES (MAX_TILES_X * MAX_TILES_Y)
-#define TILE_SIZE (32)
-#define ROOM_SIZE (TILE_SIZE * MAX_TILES_X)
-#define DOOR_SIZE (TILE_SIZE * 4)
+#define TILE_SIZE (64)
+#define ROOM_SIZE_X (TILE_SIZE * MAX_TILES_X)
+#define ROOM_SIZE_Y (TILE_SIZE * MAX_TILES_Y)
+#define DOOR_SIZE (TILE_SIZE * 1)
 #define DOOR_THICKNESS (5)
 #define SPAWN_TILES_FROM_EDGE (3)
 #define MAX_COLLISIONSBOX_PER_ROOM (16)
@@ -59,6 +60,19 @@ typedef enum e_Direction
     DIR_RIGHT = 4
 } e_Direction;
 
+typedef enum e_TileType
+{
+    TILE_EMPTY = 0,
+    TILE_WALL,
+    TILE_WALL_EXTERNAL_CORNER,
+    TILE_WALL_INTERNAL_CORNER,
+    TILE_FLOOR,
+    TILE_FLOOR_EXTERNAL_CORNER,
+    TILE_FLOOR_INTERNAL_CORNER,
+    TILE_DOOR,
+    TILE_LIMIT
+} e_TileType;
+
 typedef struct st_MapGenTunning
 {
     int density;                   // Depth of the level.
@@ -90,6 +104,7 @@ typedef struct st_Hero
     Vector2 indexInLevel;
     float velocity;
     Vector2 size;
+    Rectangle collisionBox;
     float health;
 } st_Hero;
 
@@ -113,28 +128,31 @@ typedef struct st_GameRuntimeData
     float dt;
 } st_GameRuntimeData;
 
-typedef struct st_MapDefinition
+typedef struct st_Room
 {
-    int width;
-    int height;
-    int map[MAX_ROOMS];
-    bool visited[MAX_ROOMS];
-    bool blocked[MAX_ROOMS];
-} st_MapDefinition;
+    e_RoomLayout layout;
+    e_RoomType type;
+    bool visited;
+    bool blocked;
+    e_TileType tileType[MAX_TILES];
+} st_Room;
 
-typedef struct st_LevelData
+typedef struct st_FloorDefinition
 {
     int width;
     int height;
-    st_MapDefinition mapDefinition;
-    e_RoomLayout roomLayouts[MAX_ROOMS];
-    st_CollisionBox roomCollisionBoxes[MAX_COLLISIONSBOX_PER_ROOM];
-} st_LevelData;
+    st_Room rooms[MAX_ROOMS];
+} st_FloorDefinition;
+
+/*typedef struct st_LevelData
+{
+    st_FloorDefinition floor;
+} st_LevelData;*/
 
 typedef struct st_GameState
 {
     st_GameRuntimeData runtime;
-    st_LevelData level;
+    st_FloorDefinition floor;
     st_Hero hero;
     st_Inputs inputs;
     st_Options options;

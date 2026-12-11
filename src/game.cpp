@@ -141,5 +141,46 @@ static void gameRenderOptions(st_GameState *state)
         Vector2 tileCoord = {mousePos.x / TILE_SIZE, mousePos.y / TILE_SIZE};
         snprintf(buffer, sizeof(buffer), "Tile: %.0f, %.0f", tileCoord.x, tileCoord.y);
         rdAddText(LAYER_UI, (Vector2){mousePos.x, mousePos.y + 20}, buffer);
+        // Draw tile type
+        // TODO: can be remvoed later. just for debug purposes
+        int tileIndex = (int)tileCoord.y * MAX_TILES_X + (int)tileCoord.x;
+        if (tileIndex >= 0 && tileIndex < MAX_TILES)
+        {
+            e_TileType tileType = state->floor.rooms[0].tileType[tileIndex]; // Assuming room 0 for now
+            switch (tileType)
+            {
+            case TILE_EMPTY:
+                snprintf(buffer, sizeof(buffer), "Tile type: EMPTY");
+                break;
+            case TILE_WALL:
+                snprintf(buffer, sizeof(buffer), "Tile type: WALL");
+                break;
+            case TILE_WALL_EXTERNAL_CORNER:
+                snprintf(buffer, sizeof(buffer), "Tile type: WALL_EXTERNAL_CORNER");
+                break;
+            case TILE_WALL_INTERNAL_CORNER:
+                snprintf(buffer, sizeof(buffer), "Tile type: WALL_INTERNAL_CORNER");
+                break;
+            case TILE_FLOOR:
+                snprintf(buffer, sizeof(buffer), "Tile type: FLOOR");
+                break;
+            case TILE_FLOOR_EXTERNAL_CORNER:
+                snprintf(buffer, sizeof(buffer), "Tile type: FLOOR_EXTERNAL_CORNER");
+                break;
+            case TILE_FLOOR_INTERNAL_CORNER:
+                snprintf(buffer, sizeof(buffer), "Tile type: FLOOR_INTERNAL_CORNER");
+                break;
+            case TILE_DOOR:
+                snprintf(buffer, sizeof(buffer), "Tile type: DOOR");
+                break;
+            case TILE_LIMIT:
+                snprintf(buffer, sizeof(buffer), "Tile type: LIMIT");
+                break;
+            default:
+                snprintf(buffer, sizeof(buffer), "Tile type: UNKNOWN");
+                break;
+            }
+            rdAddText(LAYER_UI, (Vector2){mousePos.x, mousePos.y + 40}, buffer);
+        }
     }
 }

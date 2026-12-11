@@ -4,7 +4,7 @@
 #include <cstdio>
 #include "map/roomDesign.h"
 
-static bool collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout);
+static int collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout);
 static bool collidesWithDoor(Vector2 proposedPosition, Vector2 heroSize, e_Direction doorDirection);
 static bool isDoorBlocked(st_GameState *state, e_Direction dir);
 static bool collidesWithBlockedDoor(st_GameState *state, Vector2 position);
@@ -14,7 +14,7 @@ void Hero_Init(st_GameState *state)
     if (!state->options.hotReload)
     {
         // Initialize player position
-        state->hero.posInRoom = (Vector2){ROOM_SIZE / 2, ROOM_SIZE / 2};
+        state->hero.posInRoom = (Vector2){ROOM_SIZE_X / 2, ROOM_SIZE_Y / 2};
         state->hero.indexInLevel = (Vector2){MAX_ROOMS_X / 2, MAX_ROOMS_Y / 2};
         state->runStatistics.roomsVisited = 1;
         Map_SetVisited(state, state->hero.indexInLevel, true);
@@ -36,25 +36,59 @@ void Hero_Update(st_GameState *state)
         moveAmmount.x = (state->inputs.left * -delta) + (state->inputs.right * delta);
         // Handle hero collision with bb in the room
         {
-            const int currentRoomIndex = state->hero.indexInLevel.y * state->level.width + state->hero.indexInLevel.x;
-            const e_RoomLayout roomLayout = state->level.roomLayouts[currentRoomIndex];
+            const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+            const e_RoomLayout roomLayout = state->floor.rooms[currentRoomIndex].layout;
 
             // Test in x Axis
             {
                 Vector2 testingPosition = {state->hero.posInRoom.x + moveAmmount.x, state->hero.posInRoom.y};
-                if (!collidesWithWalls(testingPosition, state->hero.size, roomLayout) &&
+                int wall = collidesWithWalls(testingPosition, state->hero.size, roomLayout);
+                if (wall == -1 &&
                     !collidesWithBlockedDoor(state, testingPosition))
                 {
                     state->hero.posInRoom.x += moveAmmount.x;
+                }
+                else
+                {
+                    if (wall != -1)
+                    {
+                        // Align with the wall based on the collision index
+                        const st_CollisionBox &box = ROOM_DESIGN[roomLayout][wall];
+                        if (moveAmmount.x > 0)
+                        {
+                            state->hero.posInRoom.x = box.p1.x * TILE_SIZE - state->hero.size.x / 2;
+                        }
+                        else if (moveAmmount.x < 0)
+                        {
+                            state->hero.posInRoom.x = box.p1.x * TILE_SIZE + TILE_SIZE + state->hero.size.x / 2;
+                        }
+                    }
                 }
             }
             // Test in y Axis
             {
                 Vector2 testingPosition = {state->hero.posInRoom.x, state->hero.posInRoom.y + moveAmmount.y};
-                if (!collidesWithWalls(testingPosition, state->hero.size, roomLayout) &&
+                int wall = collidesWithWalls(testingPosition, state->hero.size, roomLayout);
+                if (wall == -1 &&
                     !collidesWithBlockedDoor(state, testingPosition))
                 {
                     state->hero.posInRoom.y += moveAmmount.y;
+                }
+                else
+                {
+                    if (wall != -1)
+                    {
+                        // Align with the wall based on the collision index
+                        const st_CollisionBox &box = ROOM_DESIGN[roomLayout][wall];
+                        if (moveAmmount.y > 0)
+                        {
+                            state->hero.posInRoom.y = box.p1.y * TILE_SIZE - state->hero.size.y / 2;
+                        }
+                        else if (moveAmmount.y < 0)
+                        {
+                            state->hero.posInRoom.y = box.p1.y * TILE_SIZE + TILE_SIZE + state->hero.size.y / 2;
+                        }
+                    }
                 }
             }
         }
@@ -77,7 +111,7 @@ void Hero_Update(st_GameState *state)
                     if (state->inputs.up && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
                     {
                         state->hero.indexInLevel.y--;
-                        state->hero.posInRoom = {ROOM_SIZE / 2, ROOM_SIZE - TILE_SIZE * SPAWN_TILES_FROM_EDGE};
+                        state->hero.posInRoom = {ROOM_SIZE_X / 2, ROOM_SIZE_Y - TILE_SIZE * SPAWN_TILES_FROM_EDGE};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -85,7 +119,7 @@ void Hero_Update(st_GameState *state)
                     if (state->inputs.down && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
                     {
                         state->hero.indexInLevel.y++;
-                        state->hero.posInRoom = {ROOM_SIZE / 2, TILE_SIZE * SPAWN_TILES_FROM_EDGE};
+                        state->hero.posInRoom = {ROOM_SIZE_X / 2, TILE_SIZE * SPAWN_TILES_FROM_EDGE};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -93,7 +127,7 @@ void Hero_Update(st_GameState *state)
                     if (state->inputs.left && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
                     {
                         state->hero.indexInLevel.x--;
-                        state->hero.posInRoom = {ROOM_SIZE - TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE / 2};
+                        state->hero.posInRoom = {ROOM_SIZE_X - TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE_Y / 2};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -101,7 +135,7 @@ void Hero_Update(st_GameState *state)
                     if (state->inputs.right && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
                     {
                         state->hero.indexInLevel.x++;
-                        state->hero.posInRoom = {TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE / 2};
+                        state->hero.posInRoom = {TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE_Y / 2};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -117,24 +151,22 @@ void Hero_Update(st_GameState *state)
             Map_SetVisited(state, state->hero.indexInLevel, true);
         }
     }
+
+    state->hero.collisionBox = (Rectangle){state->hero.posInRoom.x - state->hero.size.x / 2, state->hero.posInRoom.y - state->hero.size.y / 2, state->hero.size.x, state->hero.size.y};
 }
 
 void Hero_Render(st_GameState *state)
 {
-    const Vector2 playerCenter = {state->hero.posInRoom.x, state->hero.posInRoom.y};
-    const Vector2 playerSize = {state->hero.size.x, state->hero.size.y};
-    const Vector2 playerTopLeft = {playerCenter.x - playerSize.x / 2, playerCenter.y - playerSize.y / 2};
     // Render the player at their current position in the room
     if (state->options.debugEnabled)
     {
-        Rectangle bb = {playerTopLeft.x, playerTopLeft.y, playerSize.x, playerSize.y};
-        rdAddRect(LAYER_OBJECTS, bb, {.color = YELLOW, .filled = false});
+        rdAddRect(LAYER_OBJECTS, state->hero.collisionBox, {.color = YELLOW, .filled = false});
     }
-    rdAddSprite(LAYER_OBJECTS, SPRITE_HERO, playerTopLeft);
+    rdAddSprite(LAYER_OBJECTS, SPRITE_HERO, {state->hero.collisionBox.x, state->hero.collisionBox.y});
 
     // Draw UI
     {
-        Vector2 p = {1040, 260};
+        Vector2 p = {1240, 300};
         const float offset = 25;
         char buffer[32];
         st_rTextDrawOptions textOptions = {.textSize = 20, .color = YELLOW, .text = rdTextOptionsDefault()};
@@ -156,43 +188,27 @@ void Hero_Render(st_GameState *state)
     }
 }
 
-static bool collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout)
+static int collidesWithWalls(Vector2 proposedPosition, Vector2 heroSize, e_RoomLayout roomLayout)
 {
+    Rectangle proposedRect = {proposedPosition.x - heroSize.x / 2, proposedPosition.y - heroSize.y / 2, heroSize.x, heroSize.y};
     Rectangle r;
     for (int i = 0; i < MAX_COLLISIONSBOX_PER_ROOM; ++i)
     {
         const st_CollisionBox &box = ROOM_DESIGN[roomLayout][i];
         r = {box.p1.x * TILE_SIZE, box.p1.y * TILE_SIZE, (box.p2.x - box.p1.x + 1) * TILE_SIZE, (box.p2.y - box.p1.y + 1) * TILE_SIZE};
-        if (CheckCollisionRecs({proposedPosition.x - heroSize.x / 2, proposedPosition.y - heroSize.y / 2, heroSize.x, heroSize.y}, r))
+        if (CheckCollisionRecs(proposedRect, r))
         {
-            return true; // Collision detected
+            return i; // Collision detected
         }
     }
-    return false; // No collision detected
+    return -1; // No collision detected
 }
 
 static bool collidesWithDoor(Vector2 proposedPosition, Vector2 heroSize, e_Direction doorDirection)
 {
-    Rectangle doorRect;
-
-    switch (doorDirection)
-    {
-    case DIR_UP:
-        doorRect = (Rectangle){ROOM_SIZE / 2 - DOOR_SIZE / 2, 0, DOOR_SIZE, DOOR_THICKNESS};
-        break;
-    case DIR_DOWN:
-        doorRect = (Rectangle){ROOM_SIZE / 2 - DOOR_SIZE / 2, ROOM_SIZE - DOOR_THICKNESS, DOOR_SIZE, DOOR_THICKNESS};
-        break;
-    case DIR_LEFT:
-        doorRect = (Rectangle){0, ROOM_SIZE / 2 - DOOR_SIZE / 2, DOOR_THICKNESS, DOOR_SIZE};
-        break;
-    case DIR_RIGHT:
-        doorRect = (Rectangle){ROOM_SIZE - DOOR_THICKNESS, ROOM_SIZE / 2 - DOOR_SIZE / 2, DOOR_THICKNESS, DOOR_SIZE};
-        break;
-    default:
-        return false;
-    }
-    return CheckCollisionRecs({proposedPosition.x - heroSize.x / 2, proposedPosition.y - heroSize.y / 2, heroSize.x, heroSize.y}, doorRect);
+    Rectangle proposedRect = {proposedPosition.x - heroSize.x / 2, proposedPosition.y - heroSize.y / 2, heroSize.x, heroSize.y};
+    Rectangle doorRect = Map_GetDoor(doorDirection);
+    return CheckCollisionRecs(proposedRect, doorRect);
 }
 
 static bool isDoorBlocked(st_GameState *state, e_Direction dir)

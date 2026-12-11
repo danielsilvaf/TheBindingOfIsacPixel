@@ -60,7 +60,7 @@ void Hero_Update(st_GameState *state)
                         }
                         else if (moveAmmount.x < 0)
                         {
-                            state->hero.posInRoom.x = object.cb.x1 * TILE_SIZE + TILE_SIZE + state->hero.size.x / 2;
+                            state->hero.posInRoom.x = (object.cb.x2 + 1) * TILE_SIZE + state->hero.size.x / 2;
                         }
                     }
                 }
@@ -86,7 +86,7 @@ void Hero_Update(st_GameState *state)
                         }
                         else if (moveAmmount.y < 0)
                         {
-                            state->hero.posInRoom.y = object.cb.y1 * TILE_SIZE + TILE_SIZE + state->hero.size.y / 2;
+                            state->hero.posInRoom.y = (object.cb.y2 + 1) * TILE_SIZE + state->hero.size.y / 2;
                         }
                     }
                 }

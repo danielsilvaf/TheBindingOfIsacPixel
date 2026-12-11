@@ -126,6 +126,8 @@ typedef enum e_TileType
     TILE_WATER_INNER_SW,
     TILE_WATER_INNER_SE,
     TILE_WATER_NARROW,
+
+    TILE_ROCK,
     TILE_LIMIT
 } e_TileType;
 

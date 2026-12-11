@@ -447,6 +447,20 @@ bool tileIsWall(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
+bool tileIsRock(st_GameState *state, int roomIndex, Vector2 tile)
+{
+    for (st_Objects object : state->floor.rooms[roomIndex].objects)
+    {
+        if (object.type == OBJECT_ROCK &&
+            tile.x >= object.cb.x1 && tile.x <= object.cb.x2 &&
+            tile.y >= object.cb.y1 && tile.y <= object.cb.y2)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool tileIsWater(st_GameState *state, int roomIndex, Vector2 tile)
 {
     for (st_Objects object : state->floor.rooms[roomIndex].objects)
@@ -461,7 +475,7 @@ bool tileIsWater(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
-tileMapNeighours getTileMap(st_GameState *state, int roomIndex, Vector2 tile)
+tileMapNeighours getWallMapCentered(st_GameState *state, int roomIndex, Vector2 tile)
 {
     tileMapNeighours result = {false, false, false, false, false};
     result.center = tileIsWall(state, roomIndex, tile);
@@ -949,6 +963,11 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomInd
     }
 }
 
+void getRockTileRules(st_GameState *state, int roomIndex, Vector2 tile)
+{
+    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_ROCK; // Mark the tile as floor corner for reference
+}
+
 void generateTiles(st_GameState *state)
 {
     st_FloorDefinition *floor = &state->floor;
@@ -969,19 +988,24 @@ void generateTiles(st_GameState *state)
             {
                 for (int tx = 0; tx < MAX_TILES_X; ++tx)
                 {
-                    tileMapNeighours tileMap = getTileMap(state, index, (Vector2){tx, ty});
-                    if (tileMap.center)
+                    tileMapNeighours wallMap = getWallMapCentered(state, index, (Vector2){tx, ty});
+                    if (wallMap.center)
                     {
-                        getWallTileRules(state, tileMap, index, (Vector2){tx, ty});
+                        // Current tile is a wall
+                        getWallTileRules(state, wallMap, index, (Vector2){tx, ty});
                     }
                     else if (tileIsWater(state, index, (Vector2){tx, ty}))
                     {
                         getWaterTileRules(state, index, (Vector2){tx, ty});
                     }
+                    else if (tileIsRock(state, index, (Vector2){tx, ty}))
+                    {
+                        getRockTileRules(state, index, (Vector2){tx, ty});
+                    }
                     else
                     {
-                        getFloorTileRules(state, tileMap, index, (Vector2){tx, ty});
-                        getDoorTileRules(state, tileMap, index, (Vector2){tx, ty});
+                        getFloorTileRules(state, wallMap, index, (Vector2){tx, ty});
+                        getDoorTileRules(state, wallMap, index, (Vector2){tx, ty});
                     }
                 }
             }

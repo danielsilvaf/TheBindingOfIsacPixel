@@ -297,6 +297,9 @@ void Map_Render(st_GameState *state)
                     case TILE_DOOR_CORNER_ES:
                         snprintf(buffer, sizeof(buffer), "DCES");
                         break;
+                    case TILE_ROCK:
+                        snprintf(buffer, sizeof(buffer), "ROCK");
+                        break;
                     default:
                         snprintf(buffer, sizeof(buffer), "?");
                         break;

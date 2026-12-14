@@ -388,8 +388,9 @@ bool placeBlacksmith()
 void writeLevel(st_GameState *state)
 {
     st_FloorDefinition *floor = &state->floor;
-    floor->width = MAX_ROOMS_X;
-    floor->height = MAX_ROOMS_Y;
+    floor->clearRooms();
+    floor->reserveRooms(mapGen.roomCount);
+    floor->setRoomSize({MAX_ROOMS_X, MAX_ROOMS_Y});
 
     for (int y = 0; y < MAX_ROOMS_Y; ++y)
     {
@@ -397,43 +398,40 @@ void writeLevel(st_GameState *state)
         {
             Vector2 room = {x, y};
             int index = indexOf(room);
-            floor->rooms[index].type = mapGen.rooms[index];
+            e_RoomType type = mapGen.rooms[index];
+            if (type == ROOM_EMPTY)
+            {
+                continue;
+            }
 
             int mask = 0;
 
-            if (mapGen.rooms[index] != ROOM_EMPTY)
+            for (int i = 0; i < 4; ++i)
             {
-                for (int i = 0; i < 4; ++i)
+                Vector2 next = neighbour(room, directions[i]);
+
+                if (!isInsideLimits(next) || mapGen.rooms[indexOf(next)] == ROOM_EMPTY)
                 {
-                    Vector2 next = neighbour(room, directions[i]);
-
-                    if (!isInsideLimits(next))
-                    {
-                        continue;
-                    }
-                    if (mapGen.rooms[indexOf(next)] == ROOM_EMPTY)
-                    {
-                        continue;
-                    }
-
-                    mask |= 1 << i;
+                    continue;
                 }
-            }
-            e_RoomType type = mapGen.rooms[index];
 
-            if (type == ROOM_SPECIAL || type == ROOM_BLACKSMITH)
-            {
-                Map_SetDoorBlocked(state, room, true);
+                mask |= 1 << i;
             }
-            floor->rooms[index].layout = layouts[mask];
-            GetRoomDesign(floor->rooms[index].layout, type, floor->rooms[index].objects);
+
+            st_Room newRoom{};
+            newRoom.setGridPosition(room);
+            newRoom.setType(type);
+            newRoom.setBlocked(type == ROOM_SPECIAL || type == ROOM_BLACKSMITH);
+            newRoom.setLayout(layouts[mask]);
+            newRoom.setObjects(GetRoomDesign(newRoom.getLayout(), type));
+            floor->addRoom(std::move(newRoom));
         }
     }
 }
 
-bool tileIsWall(st_GameState *state, int roomIndex, Vector2 tile)
+bool tileIsWall(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : state->floor.rooms[roomIndex].objects)
+    for (st_Objects object : state->floor.getRoom(roomGridPosition)->getObjects())
     {
         if (object.type == OBJECT_WALL)
         {
@@ -447,9 +445,9 @@ bool tileIsWall(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
-bool tileIsRock(st_GameState *state, int roomIndex, Vector2 tile)
+bool tileIsRock(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : state->floor.rooms[roomIndex].objects)
+    for (st_Objects object : state->floor.getRoom(roomGridPosition)->getObjects())
     {
         if (object.type == OBJECT_ROCK &&
             tile.x >= object.cb.x1 && tile.x <= object.cb.x2 &&
@@ -461,9 +459,9 @@ bool tileIsRock(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
-bool tileIsWater(st_GameState *state, int roomIndex, Vector2 tile)
+bool tileIsWater(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : state->floor.rooms[roomIndex].objects)
+    for (st_Objects object : state->floor.getRoom(roomGridPosition)->getObjects())
     {
         if (object.type == OBJECT_WATER &&
             tile.x >= object.cb.x1 && tile.x <= object.cb.x2 &&
@@ -475,28 +473,28 @@ bool tileIsWater(st_GameState *state, int roomIndex, Vector2 tile)
     return false;
 }
 
-tileMapNeighours getWallMapCentered(st_GameState *state, int roomIndex, Vector2 tile)
+tileMapNeighours getWallMapCentered(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
     tileMapNeighours result = {false, false, false, false, false};
-    result.center = tileIsWall(state, roomIndex, tile);
-    result.north = tileIsWall(state, roomIndex, (Vector2){tile.x, tile.y - 1});
-    result.south = tileIsWall(state, roomIndex, (Vector2){tile.x, tile.y + 1});
-    result.west = tileIsWall(state, roomIndex, (Vector2){tile.x - 1, tile.y});
-    result.east = tileIsWall(state, roomIndex, (Vector2){tile.x + 1, tile.y});
-    result.northEast = tileIsWall(state, roomIndex, (Vector2){tile.x + 1, tile.y - 1});
-    result.northWest = tileIsWall(state, roomIndex, (Vector2){tile.x - 1, tile.y - 1});
-    result.southEast = tileIsWall(state, roomIndex, (Vector2){tile.x + 1, tile.y + 1});
-    result.southWest = tileIsWall(state, roomIndex, (Vector2){tile.x - 1, tile.y + 1});
+    result.center = tileIsWall(state, roomGridPosition, tile);
+    result.north = tileIsWall(state, roomGridPosition, (Vector2){tile.x, tile.y - 1});
+    result.south = tileIsWall(state, roomGridPosition, (Vector2){tile.x, tile.y + 1});
+    result.west = tileIsWall(state, roomGridPosition, (Vector2){tile.x - 1, tile.y});
+    result.east = tileIsWall(state, roomGridPosition, (Vector2){tile.x + 1, tile.y});
+    result.northEast = tileIsWall(state, roomGridPosition, (Vector2){tile.x + 1, tile.y - 1});
+    result.northWest = tileIsWall(state, roomGridPosition, (Vector2){tile.x - 1, tile.y - 1});
+    result.southEast = tileIsWall(state, roomGridPosition, (Vector2){tile.x + 1, tile.y + 1});
+    result.southWest = tileIsWall(state, roomGridPosition, (Vector2){tile.x - 1, tile.y + 1});
     return result;
 }
 
-void getWaterTileRules(st_GameState *state, int roomIndex, Vector2 tile)
+void getWaterTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
     // Walls count as part of the pool so water touching a wall has no shore edge there.
     auto closed = [&](float dx, float dy)
     {
         Vector2 t = {tile.x + dx, tile.y + dy};
-        return tileIsWater(state, roomIndex, t) || tileIsWall(state, roomIndex, t);
+        return tileIsWater(state, roomGridPosition, t) || tileIsWall(state, roomGridPosition, t);
     };
     const bool n = closed(0, -1), s = closed(0, 1), w = closed(-1, 0), e = closed(1, 0);
     e_TileType type = TILE_WATER_NARROW;
@@ -528,11 +526,11 @@ void getWaterTileRules(st_GameState *state, int roomIndex, Vector2 tile)
         type = TILE_WATER_CORNER_SW;
     else if (n && !s && w && !e)
         type = TILE_WATER_CORNER_SE;
-    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
+    state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), type);
 }
 
 // Exterior walls are the room border; they are always one tile thick and may have doors.
-static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     const int lastX = MAX_TILES_X - 1;
     const int lastY = MAX_TILES_Y - 1;
@@ -557,11 +555,11 @@ static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
     else if (x == lastX)
         type = TILE_WALL_EXT_VERTICAL_W;
 
-    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
+    state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), type);
 }
 
 // Interior walls are always one tile thick, so the shape only depends on the four wall neighbours.
-static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     const int mask = (tileMap.north ? 1 : 0) | (tileMap.east ? 2 : 0) | (tileMap.south ? 4 : 0) | (tileMap.west ? 8 : 0);
     // Indexed by mask (N=1, E=2, S=4, W=8). The INNER_* corners are named after the diagonal that is floor.
@@ -582,22 +580,22 @@ static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
         TILE_WALL_INT_T_E,        // N+S+W (free E)
         TILE_WALL_INT_T_N,        // E+S+W (free N)
         TILE_WALL_INT_CROSS};     // all
-    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = types[mask];
+    state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), types[mask]);
 }
 
-void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     const bool isExterior = tile.x == 0 || tile.y == 0 || tile.x == MAX_TILES_X - 1 || tile.y == MAX_TILES_Y - 1;
     if (isExterior)
     {
-        getExteriorWallTileRules(state, tileMap, roomIndex, tile);
+        getExteriorWallTileRules(state, tileMap, roomGridPosition, tile);
     }
     else
     {
-        getInteriorWallTileRules(state, tileMap, roomIndex, tile);
+        getInteriorWallTileRules(state, tileMap, roomGridPosition, tile);
     }
 }
-void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     // RULE: Internal floor tile
     {
@@ -606,7 +604,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR;
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR);
             // Floor touching a wall only by a diagonal (outer corner of a wall).
             // Tiles right in front of a door only see the door frame diagonally, so they stay plain floor.
             const bool inFrontOfDoor = (tile.x == 9 && (tile.y == 1 || tile.y == MAX_TILES_Y - 2)) ||
@@ -616,19 +614,19 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             }
             else if (tileMap.northWest)
             {
-                state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_INNER_NW;
+                state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_INNER_NW);
             }
             else if (tileMap.northEast)
             {
-                state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_INNER_NE;
+                state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_INNER_NE);
             }
             else if (tileMap.southWest)
             {
-                state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_INNER_SW;
+                state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_INNER_SW);
             }
             else if (tileMap.southEast)
             {
-                state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_INNER_SE;
+                state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_INNER_SE);
             }
         }
     }
@@ -639,7 +637,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_VERTICAL_W; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_VERTICAL_W); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Vertical floor tile on the east side
@@ -649,7 +647,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_VERTICAL_E; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_VERTICAL_E); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Horizontal floor tile on the north side
@@ -659,7 +657,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_HORIZONTAL_N; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_HORIZONTAL_N); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Horizontal floor tile on the south side
@@ -669,7 +667,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_HORIZONTAL_S; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_HORIZONTAL_S); // Mark the tile as floor corner for reference
         }
     }
     // RULE: corner floor tile NW
@@ -679,7 +677,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_CORNER_NW; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_CORNER_NW); // Mark the tile as floor corner for reference
         }
     }
     // RULE: corner floor tile NE
@@ -689,7 +687,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_CORNER_NE; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_CORNER_NE); // Mark the tile as floor corner for reference
         }
     }
     // RULE: corner floor tile SW
@@ -699,7 +697,7 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             tileMap.west &&
             !tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_CORNER_SW; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_CORNER_SW); // Mark the tile as floor corner for reference
         }
     }
     // RULE: corner floor tile SE
@@ -709,12 +707,12 @@ void getFloorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIn
             !tileMap.west &&
             tileMap.east)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_FLOOR_CORNER_SE; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_FLOOR_CORNER_SE); // Mark the tile as floor corner for reference
         }
     }
 }
 
-void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomIndex, Vector2 tile)
+void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     // Implement door tile rules here
     Vector2 doorPosNorth = {9, 0};
@@ -730,7 +728,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomInd
             tile.x == doorPosNorth.x &&
             tile.y == doorPosNorth.y)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_N; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_DOOR_N); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door South
@@ -742,7 +740,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomInd
             tile.x == doorPosSouth.x &&
             tile.y == doorPosSouth.y)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_S; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_DOOR_S); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door West
@@ -754,7 +752,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomInd
             tile.x == doorPosWest.x &&
             tile.y == doorPosWest.y)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_W; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_DOOR_W); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door East
@@ -766,14 +764,14 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, int roomInd
             tile.x == doorPosEast.x &&
             tile.y == doorPosEast.y)
         {
-            state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_DOOR_E; // Mark the tile as floor corner for reference
+            state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_DOOR_E); // Mark the tile as floor corner for reference
         }
     }
 }
 
-void getRockTileRules(st_GameState *state, int roomIndex, Vector2 tile)
+void getRockTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = TILE_ROCK; // Mark the tile as floor corner for reference
+    state->floor.getRoom(roomGridPosition)->setTileType(tileIndexOf(tile), TILE_ROCK); // Mark the tile as floor corner for reference
 }
 
 void generateTiles(st_GameState *state)
@@ -784,9 +782,8 @@ void generateTiles(st_GameState *state)
         for (int x = 0; x < MAX_ROOMS_X; ++x)
         {
             Vector2 room = {x, y};
-            int index = indexOf(room);
-            st_Room *currentRoom = &floor->rooms[index];
-            if (currentRoom->type == ROOM_EMPTY)
+            st_Room *currentRoom = floor->getRoom(room);
+            if (currentRoom == nullptr)
             {
                 continue;
             }
@@ -796,24 +793,24 @@ void generateTiles(st_GameState *state)
             {
                 for (int tx = 0; tx < MAX_TILES_X; ++tx)
                 {
-                    tileMapNeighours wallMap = getWallMapCentered(state, index, (Vector2){tx, ty});
+                    tileMapNeighours wallMap = getWallMapCentered(state, room, (Vector2){tx, ty});
                     if (wallMap.center)
                     {
                         // Current tile is a wall
-                        getWallTileRules(state, wallMap, index, (Vector2){tx, ty});
+                        getWallTileRules(state, wallMap, room, (Vector2){tx, ty});
                     }
-                    else if (tileIsWater(state, index, (Vector2){tx, ty}))
+                    else if (tileIsWater(state, room, (Vector2){tx, ty}))
                     {
-                        getWaterTileRules(state, index, (Vector2){tx, ty});
+                        getWaterTileRules(state, room, (Vector2){tx, ty});
                     }
-                    else if (tileIsRock(state, index, (Vector2){tx, ty}))
+                    else if (tileIsRock(state, room, (Vector2){tx, ty}))
                     {
-                        getRockTileRules(state, index, (Vector2){tx, ty});
+                        getRockTileRules(state, room, (Vector2){tx, ty});
                     }
                     else
                     {
-                        getFloorTileRules(state, wallMap, index, (Vector2){tx, ty});
-                        getDoorTileRules(state, wallMap, index, (Vector2){tx, ty});
+                        getFloorTileRules(state, wallMap, room, (Vector2){tx, ty});
+                        getDoorTileRules(state, wallMap, room, (Vector2){tx, ty});
                     }
                 }
             }
@@ -885,6 +882,10 @@ bool MapGen_Generate(st_GameState *state, unsigned int seed, const st_MapGenTunn
                 Log_Message("Blacksmith room could not be placed.");
                 // continue;
             }
+        }
+        if (mapGen.roomCount > MAX_ROOMS_PER_FLOOR)
+        {
+            continue;
         }
         writeLevel(state);
         generateTiles(state);

@@ -15,17 +15,18 @@ void Map_Init(st_GameState *state)
 {
     if (!state->options.hotReload)
     {
-        memset(state->floor.rooms, 0, sizeof(state->floor.rooms));
         if (!MapGen_Generate(state, std::random_device{}(), MAP_3_TUNNING))
         {
             SM_ERROR("Could not generate a map within the requested room count");
             std::abort();
         }
 
-        state->hero.indexInLevel = {
+        state->hero.posInFloor = {
             static_cast<float>(MAX_ROOMS_X / 2),
             static_cast<float>(MAX_ROOMS_Y / 2)};
         ;
+        Log_Message("Map rooms: %zu", state->floor.getRoomCount());
+        Log_Message("Map allocated size: %zu bytes", state->floor.getAllocatedSize());
     }
 }
 
@@ -40,19 +41,19 @@ void Map_Render(st_GameState *state)
         // Render the player at their current position in the room
         // rdAddRect(LAYER_BACKGROUND, {0, 0, ROOM_SIZE_X, ROOM_SIZE_Y}, {.color = DARKGRAY, .filled = true});
         // rdAddSprite(LAYER_BACKGROUND, SPRITE_MAP_1, {0, 0});
-        int indexInLevel = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+        const st_Room *room = state->floor.getRoom(state->hero.posInFloor);
         for (int x = 0; x < MAX_TILES_X; ++x)
         {
             for (int y = 0; y < MAX_TILES_Y; ++y)
             {
                 int tileIndex = y * MAX_TILES_X + x;
-                e_TileType tileType = state->floor.rooms[indexInLevel].tileType[tileIndex];
+                e_TileType tileType = room->getTileType(tileIndex);
                 SpriteID spriteID = Map_GetSpriteForTile(tileType);
 
                 // If it is door need to check if door is open or closed
                 if (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E)
                 {
-                    Vector2 testingPosition = state->hero.indexInLevel;
+                    Vector2 testingPosition = state->hero.posInFloor;
                     if (y == 0)
                     {
                         testingPosition.y -= 1;
@@ -70,7 +71,8 @@ void Map_Render(st_GameState *state)
                         testingPosition.x += 1;
                     }
 
-                    if (Map_IsDoorBlocked(state, testingPosition))
+                    const st_Room *target = state->floor.getRoom(testingPosition);
+                    if (target && target->getBlocked())
                     {
                         switch (spriteID) {
                             case SPRITE_DOOR_OPENED_N:
@@ -103,7 +105,7 @@ void Map_Render(st_GameState *state)
 
         if (Map_CanMove(state, DIR_UP))
         {
-            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
+            if (state->floor.getRoom({state->hero.posInFloor.x, state->hero.posInFloor.y - 1})->getBlocked())
             {
                 doorColor = PURPLE;
             }
@@ -111,7 +113,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_DOWN))
         {
-            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
+            if (state->floor.getRoom({state->hero.posInFloor.x, state->hero.posInFloor.y + 1})->getBlocked())
             {
                 doorColor = PURPLE;
             }
@@ -119,7 +121,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_LEFT))
         {
-            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
+            if (state->floor.getRoom({state->hero.posInFloor.x - 1, state->hero.posInFloor.y})->getBlocked())
             {
                 doorColor = PURPLE;
             }
@@ -127,7 +129,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_RIGHT))
         {
-            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
+            if (state->floor.getRoom({state->hero.posInFloor.x + 1, state->hero.posInFloor.y})->getBlocked())
             {
                 doorColor = PURPLE;
             }
@@ -137,10 +139,9 @@ void Map_Render(st_GameState *state)
 
     // Draw objects around the room
     {
-        const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
-        for (int i = 0; i < MAX_OBJECTS_PER_ROOM; ++i)
+        const st_Room *room = state->floor.getRoom(state->hero.posInFloor);
+        for (const st_Objects &object : room->getObjects())
         {
-            const st_Objects &object = state->floor.rooms[currentRoomIndex].objects[i];
             if (object.type == OBJECT_WALL)
             {
                 Rectangle r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
@@ -163,13 +164,13 @@ void Map_Render(st_GameState *state)
     {
         if (state->options.debugEnabled)
         {
-            const int currentRoomIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+            const st_Room *room = state->floor.getRoom(state->hero.posInFloor);
             for (int x = 0; x < MAX_TILES_X; ++x)
             {
                 for (int y = 0; y < MAX_TILES_Y; ++y)
                 {
                     char buffer[32];
-                    switch (state->floor.rooms[currentRoomIndex].tileType[y * MAX_TILES_X + x])
+                    switch (room->getTileType(y * MAX_TILES_X + x))
                     {
                     case TILE_EMPTY:
                         snprintf(buffer, sizeof(buffer), "E");
@@ -385,20 +386,26 @@ void Map_Render(st_GameState *state)
 
 bool Map_CanMove(st_GameState *state, e_Direction direction)
 {
-    const int playerIndex = state->hero.indexInLevel.y * state->floor.width + state->hero.indexInLevel.x;
+    Vector2 target = state->hero.posInFloor;
     switch (direction)
     {
     case DIR_UP:
-        return (state->hero.indexInLevel.y > 0 && state->floor.rooms[playerIndex - state->floor.width].type != ROOM_EMPTY);
+        --target.y;
+        break;
     case DIR_DOWN:
-        return (state->hero.indexInLevel.y < state->floor.height - 1 && state->floor.rooms[playerIndex + state->floor.width].type != ROOM_EMPTY);
+        ++target.y;
+        break;
     case DIR_LEFT:
-        return (state->hero.indexInLevel.x > 0 && state->floor.rooms[playerIndex - 1].type != ROOM_EMPTY);
+        --target.x;
+        break;
     case DIR_RIGHT:
-        return (state->hero.indexInLevel.x < state->floor.width - 1 && state->floor.rooms[playerIndex + 1].type != ROOM_EMPTY);
+        ++target.x;
+        break;
     default:
         return false;
     }
+    const st_Room *room = state->floor.getRoom(target);
+    return room && room->getType() != ROOM_EMPTY;
 }
 
 static void minimapRender(st_GameState *state)
@@ -410,15 +417,15 @@ static void minimapRender(st_GameState *state)
     static const Vector2 offset = {ROOM_SIZE_X, 0};
     // Loop through each room in the level
     {
-        for (int y = 0; y < state->floor.height; ++y)
+        for (int y = 0; y < state->floor.getRoomSize().y; ++y)
         {
-            for (int x = 0; x < state->floor.width; ++x)
+            for (int x = 0; x < state->floor.getRoomSize().x; ++x)
             {
-                e_RoomType roomType = Map_GetRoomType(state, (Vector2){x, y});
-                if (roomType != ROOM_EMPTY)
+                st_Room *room = state->floor.getRoom((Vector2){x, y});
+                if (room && room->getType() != ROOM_EMPTY)
                 {
                     Color color = GRAY;
-                    switch (roomType)
+                    switch (room->getType())
                     {
                     case ROOM_START:
                         color = WHITE;
@@ -435,7 +442,7 @@ static void minimapRender(st_GameState *state)
                     default:
                         break;
                     }
-                    bool visited = Map_GetVisited(state, (Vector2){x, y});
+                    bool visited = room->getVisited();
                     if (state->options.debugEnabled)
                     {
                         rdAddRect(LAYER_UI, {offset.x + x * tileSize + 1, offset.y + y * tileSize + 1, tileSize - 2, tileSize - 2}, {.color = color, .filled = visited});
@@ -451,10 +458,18 @@ static void minimapRender(st_GameState *state)
                         else
                         {
                             // If near a visited draw with tint
-                            canBeenSeen = Map_GetVisited(state, (Vector2){x + 1, y}) ||
-                                                Map_GetVisited(state, (Vector2){x - 1, y}) ||
-                                                Map_GetVisited(state, (Vector2){x, y + 1}) ||
-                                                Map_GetVisited(state, (Vector2){x, y - 1});
+                            const Vector2 neighbours[] = {
+                                {(float)(x + 1), (float)y}, {(float)(x - 1), (float)y},
+                                {(float)x, (float)(y + 1)}, {(float)x, (float)(y - 1)}};
+                            for (Vector2 position : neighbours)
+                            {
+                                const st_Room *neighbour = state->floor.getRoom(position);
+                                if (neighbour && neighbour->getVisited())
+                                {
+                                    canBeenSeen = true;
+                                    break;
+                                }
+                            }
                             if (canBeenSeen) {
                                 filled = false;
                             }
@@ -472,52 +487,16 @@ static void minimapRender(st_GameState *state)
 
     // Draw external boarder of minimap
     {
-        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->floor.width * tileSize, offset.y}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->floor.width * tileSize, offset.y}, {offset.x + state->floor.width * tileSize, offset.y + state->floor.height * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->floor.width * tileSize, offset.y + state->floor.height * tileSize}, {offset.x, offset.y + state->floor.height * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x, offset.y + state->floor.height * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->floor.getRoomSize().x * tileSize, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->floor.getRoomSize().x * tileSize, offset.y}, {offset.x + state->floor.getRoomSize().x * tileSize, offset.y + state->floor.getRoomSize().y * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->floor.getRoomSize().x * tileSize, offset.y + state->floor.getRoomSize().y * tileSize}, {offset.x, offset.y + state->floor.getRoomSize().y * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y + state->floor.getRoomSize().y * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
     }
 
     // Render the player's position on the minimap
     {
-        rdAddCircle(LAYER_UI, {offset.x + state->hero.indexInLevel.x * tileSize + tileSize / 2, offset.y + state->hero.indexInLevel.y * tileSize + tileSize / 2}, playerSize, {.color = BLUE, .filled = true});
+        rdAddCircle(LAYER_UI, {offset.x + state->hero.posInFloor.x * tileSize + tileSize / 2, offset.y + state->hero.posInFloor.y * tileSize + tileSize / 2}, playerSize, {.color = BLUE, .filled = true});
     }
-}
-
-e_RoomType Map_GetRoomType(st_GameState *state, Vector2 indexInLevel)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    return (e_RoomType)state->floor.rooms[index].type;
-}
-
-void Map_SetRoomType(st_GameState *state, Vector2 indexInLevel, e_RoomType data)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    state->floor.rooms[index].type = data;
-}
-
-bool Map_GetVisited(st_GameState *state, Vector2 indexInLevel)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    return state->floor.rooms[index].visited;
-}
-
-void Map_SetVisited(st_GameState *state, Vector2 indexInLevel, bool visited)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    state->floor.rooms[index].visited = visited;
-}
-
-bool Map_IsDoorBlocked(st_GameState *state, Vector2 indexInLevel)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    return state->floor.rooms[index].blocked;
-}
-
-void Map_SetDoorBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked)
-{
-    int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
-    state->floor.rooms[index].blocked = blocked;
 }
 
 static SpriteID Map_GetSpriteForTile(e_TileType tileType)

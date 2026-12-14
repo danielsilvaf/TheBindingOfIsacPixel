@@ -7,7 +7,7 @@
 template <std::size_t N>
 static void selectRoomDesign(
     e_RoomType type,
-    st_Objects *objects,
+    std::vector<st_Objects> &objects,
     const st_Objects (&designs)[N][MAX_OBJECTS_PER_ROOM])
 {
     int selected = 0;
@@ -17,30 +17,37 @@ static void selectRoomDesign(
         selected = GetRandomValue(0, static_cast<int>(N) - 1);
     }
 
-    for (int i = 0; i < MAX_OBJECTS_PER_ROOM; ++i)
+    const auto &design = designs[selected];
+    objects.reserve(std::count_if(std::begin(design), std::end(design),
+                                  [](const st_Objects &object) { return object.type != OBJECT_NONE; }));
+    for (const st_Objects &object : design)
     {
-        objects[i] = designs[selected][i];
+        if (object.type != OBJECT_NONE)
+        {
+            objects.push_back(object);
+        }
     }
 }
 
-static void roomDesignNSEW(e_RoomType type, st_Objects *objects);
-static void roomDesignNSE(e_RoomType type, st_Objects *objects);
-static void roomDesignNSW(e_RoomType type, st_Objects *objects);
-static void roomDesignNEW(e_RoomType type, st_Objects *objects);
-static void roomDesignSEW(e_RoomType type, st_Objects *objects);
-static void roomDesignNS(e_RoomType type, st_Objects *objects);
-static void roomDesignNE(e_RoomType type, st_Objects *objects);
-static void roomDesignNW(e_RoomType type, st_Objects *objects);
-static void roomDesignSE(e_RoomType type, st_Objects *objects);
-static void roomDesignSW(e_RoomType type, st_Objects *objects);
-static void roomDesignEW(e_RoomType type, st_Objects *objects);
-static void roomDesignN(e_RoomType type, st_Objects *objects);
-static void roomDesignS(e_RoomType type, st_Objects *objects);
-static void roomDesignE(e_RoomType type, st_Objects *objects);
-static void roomDesignW(e_RoomType type, st_Objects *objects);
+static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects);
 
-void GetRoomDesign(e_RoomLayout layout, e_RoomType type, st_Objects *objects)
+std::vector<st_Objects> GetRoomDesign(e_RoomLayout layout, e_RoomType type)
 {
+    std::vector<st_Objects> objects;
     switch (layout)
     {
     case ROOM_LAYOUT_NSEW:
@@ -89,9 +96,10 @@ void GetRoomDesign(e_RoomLayout layout, e_RoomType type, st_Objects *objects)
         roomDesignW(type, objects);
         break;
     }
+    return objects;
 }
 
-static void roomDesignNSEW(e_RoomType type, st_Objects *objects)
+static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {
         {// Option 0: empty interior
@@ -142,7 +150,7 @@ static void roomDesignNSEW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNSE(e_RoomType type, st_Objects *objects)
+static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -157,7 +165,7 @@ static void roomDesignNSE(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNSW(e_RoomType type, st_Objects *objects)
+static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -172,7 +180,7 @@ static void roomDesignNSW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNEW(e_RoomType type, st_Objects *objects)
+static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -187,7 +195,7 @@ static void roomDesignNEW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignSEW(e_RoomType type, st_Objects *objects)
+static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -202,7 +210,7 @@ static void roomDesignSEW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNS(e_RoomType type, st_Objects *objects)
+static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -216,7 +224,7 @@ static void roomDesignNS(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNE(e_RoomType type, st_Objects *objects)
+static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -230,7 +238,7 @@ static void roomDesignNE(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignNW(e_RoomType type, st_Objects *objects)
+static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -244,7 +252,7 @@ static void roomDesignNW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignSE(e_RoomType type, st_Objects *objects)
+static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -258,7 +266,7 @@ static void roomDesignSE(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignSW(e_RoomType type, st_Objects *objects)
+static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -272,7 +280,7 @@ static void roomDesignSW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignEW(e_RoomType type, st_Objects *objects)
+static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -286,7 +294,7 @@ static void roomDesignEW(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignN(e_RoomType type, st_Objects *objects)
+static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 8, 0}, OBJECT_WALL},
@@ -299,7 +307,7 @@ static void roomDesignN(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignS(e_RoomType type, st_Objects *objects)
+static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -312,7 +320,7 @@ static void roomDesignS(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignE(e_RoomType type, st_Objects *objects)
+static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},
@@ -325,7 +333,7 @@ static void roomDesignE(e_RoomType type, st_Objects *objects)
     selectRoomDesign(type, objects, designs);
 }
 
-static void roomDesignW(e_RoomType type, st_Objects *objects)
+static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
         {{0, 0, 18, 0}, OBJECT_WALL},

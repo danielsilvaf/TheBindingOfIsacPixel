@@ -1,10 +1,14 @@
 #pragma once
 #include "config.h"
+#include "logger.h"
 #include "raylib.h"
+#include <utility>
+#include <vector>
 
 #define MAX_ROOMS_X (20)
 #define MAX_ROOMS_Y (20)
 #define MAX_ROOMS (MAX_ROOMS_X * MAX_ROOMS_Y)
+#define MAX_ROOMS_PER_FLOOR (50)
 
 #define MAX_TILES_X (19)
 #define MAX_TILES_Y (15)
@@ -176,7 +180,7 @@ typedef struct st_Objects
 typedef struct st_Hero
 {
     Vector2 posInRoom;
-    Vector2 indexInLevel;
+    Vector2 posInFloor;
     float velocity;
     Vector2 size;
     Rectangle collisionBox;
@@ -205,25 +209,139 @@ typedef struct st_GameRuntimeData
 
 typedef struct st_Room
 {
-    e_RoomLayout layout;
-    e_RoomType type;
-    bool visited;
-    bool blocked;
-    e_TileType tileType[MAX_TILES];
-    st_Objects objects[MAX_OBJECTS_PER_ROOM];
+public:
+    Vector2 getGridPosition() const { return gridPosition; }
+    void setGridPosition(Vector2 position) { gridPosition = position; }
+
+    e_RoomLayout getLayout() const { return layout; }
+    void setLayout(e_RoomLayout value) { layout = value; }
+
+    e_RoomType getType() const { return type; }
+    void setType(e_RoomType value) { type = value; }
+
+    bool getVisited() const { return visited; }
+    void setVisited(bool value) { visited = value; }
+
+    bool getBlocked() const { return blocked; }
+    void setBlocked(bool value) { blocked = value; }
+
+    e_TileType getTileType(size_t index) const
+    {
+        SM_ASSERT(index >= MAX_TILES, "Invalid tile index");
+        return tileType[index];
+    }
+
+    void setTileType(size_t index, e_TileType value)
+    {
+        SM_ASSERT(index >= MAX_TILES, "Invalid tile index");
+        tileType[index] = value;
+    }
+
+    const std::vector<st_Objects>& getObjects() const { return objects; }
+
+    void setObjects(std::vector<st_Objects> value)
+    {
+        SM_ASSERT(value.size() > MAX_OBJECTS_PER_ROOM, "Too many room objects");
+        objects = std::move(value);
+    }
+
+    const st_Objects& getObject(size_t index) const
+    {
+        SM_ASSERT(index >= objects.size(), "Invalid object index");
+        return objects[index];
+    }
+
+    void setObject(size_t index, const st_Objects& value)
+    {
+        SM_ASSERT(index >= objects.size(), "Invalid object index");
+        objects[index] = value;
+    }
+
+private:
+    Vector2 gridPosition = {-1, -1};
+    e_RoomLayout layout = ROOM_LAYOUT_EMPTY;
+    e_RoomType type = ROOM_EMPTY;
+    bool visited = false;
+    bool blocked = false;
+    e_TileType tileType[MAX_TILES]{};
+    std::vector<st_Objects> objects;
 } st_Room;
 
 typedef struct st_FloorDefinition
 {
-    int width;
-    int height;
-    st_Room rooms[MAX_ROOMS];
-} st_FloorDefinition;
+public:
+    Vector2 getRoomSize() const
+    {
+        return floorSize;
+    }
 
-/*typedef struct st_LevelData
-{
-    st_FloorDefinition floor;
-} st_LevelData;*/
+    void setRoomSize(Vector2 size)
+    {
+        floorSize = size;
+    }
+
+    void addRoom(st_Room room)
+    {
+        SM_ASSERT(rooms.size() >= MAX_ROOMS_PER_FLOOR, "Failed to add room to floor");
+        Vector2 position = room.getGridPosition();
+        SM_ASSERT(position.x < 0 || position.y < 0 || position.x >= floorSize.x || position.y >= floorSize.y ||
+                      getRoom(position) != nullptr,
+                  "Invalid room position");
+        rooms.push_back(std::move(room));
+    }
+
+    st_Room* getRoom(Vector2 position)
+    {
+        if (position.x < 0 || position.y < 0 ||
+            position.x >= floorSize.x || position.y >= floorSize.y)
+        {
+            return nullptr;
+        }
+        for (st_Room& room : rooms)
+        {
+            Vector2 roomPosition = room.getGridPosition();
+            if (roomPosition.x == position.x && roomPosition.y == position.y)
+            {
+                return &room;
+            }
+        }
+        return nullptr;
+    }
+
+    size_t getRoomCount() const
+    {
+        return rooms.size();
+    }
+
+    size_t getAllocatedSize() const
+    {
+        size_t bytes = sizeof(*this) + rooms.capacity() * sizeof(st_Room);
+        for (const st_Room& room : rooms)
+        {
+            bytes += room.getObjects().capacity() * sizeof(st_Objects);
+        }
+        return bytes;
+    }
+
+    bool isFull() const
+    {
+        return rooms.size() >= MAX_ROOMS_PER_FLOOR;
+    }
+
+    void clearRooms()
+    {
+        rooms.clear();
+    }
+
+    void reserveRooms(size_t count)
+    {
+        SM_ASSERT(count > MAX_ROOMS_PER_FLOOR, "Too many rooms to reserve");
+        rooms.reserve(count);
+    }
+private:
+    Vector2 floorSize{};
+    std::vector<st_Room> rooms;
+} st_FloorDefinition;
 
 typedef struct st_GameState
 {

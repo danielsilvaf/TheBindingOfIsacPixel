@@ -210,7 +210,7 @@ static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
     },
 
     [SPRITE_FLOOR] = {
-      .rect = {0.0f, 64.0f, 64.0f, 64.0f},
+      .rect = {192.0f, 1472.0f, 64.0f, 64.0f},
     },
 
     [SPRITE_FLOOR_CORNER_NW] = {

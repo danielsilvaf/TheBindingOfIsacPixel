@@ -88,7 +88,7 @@ void Map_Render(st_GameState *state)
                         }
                     }
                 }
-                if (tileType >= TILE_WALL_EXT_CORNER_NW && tileType <= TILE_WALL_INT_CORNER_SE ||  (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E) ||  (spriteID >= SPRITE_DOOR_CLOSED_N && spriteID <= SPRITE_DOOR_CLOSED_E))
+                //if (tileType >= TILE_WALL_EXT_CORNER_NW && tileType <= TILE_WALL_INT_CORNER_SE ||  (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E) ||  (spriteID >= SPRITE_DOOR_CLOSED_N && spriteID <= SPRITE_DOOR_CLOSED_E))
                 {
                     rdAddSprite(LAYER_BACKGROUND, spriteID, {x * TILE_SIZE, y * TILE_SIZE});
                 }

@@ -12,8 +12,8 @@ e_RoomType Map_GetRoomType(st_GameState *state, Vector2 indexInLevel);
 void Map_SetRoomType(st_GameState *state, Vector2 indexInLevel, e_RoomType data);
 bool Map_GetVisited(st_GameState *state, Vector2 indexInLevel);
 void Map_SetVisited(st_GameState *state, Vector2 indexInLevel, bool visited);
-bool Map_GetBlocked(st_GameState *state, Vector2 indexInLevel);
-void Map_SetBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked);
+bool Map_IsDoorBlocked(st_GameState *state, Vector2 indexInLevel);
+void Map_SetDoorBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked);
 
 inline Rectangle Map_GetDoor(e_Direction doorDirection)
 {

@@ -47,23 +47,63 @@ void Map_Render(st_GameState *state)
             {
                 int tileIndex = y * MAX_TILES_X + x;
                 e_TileType tileType = state->floor.rooms[indexInLevel].tileType[tileIndex];
-                SpriteID sprite = Map_GetSpriteForTile(tileType);
-                if (tileType >= TILE_WALL_EXT_CORNER_NW && tileType <= TILE_WALL_INT_CORNER_SE)
+                SpriteID spriteID = Map_GetSpriteForTile(tileType);
+
+                // If it is door need to check if door is open or closed
+                if (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E)
                 {
-                    rdAddSprite(LAYER_BACKGROUND, sprite, {x * TILE_SIZE, y * TILE_SIZE});
+                    Vector2 testingPosition = state->hero.indexInLevel;
+                    if (y == 0)
+                    {
+                        testingPosition.y -= 1;
+                    }
+                    else if (y == MAX_TILES_Y)
+                    {
+                        testingPosition.y += 1;
+                    }
+                    else if (x == 0 )
+                    {
+                        testingPosition.x -= 1;
+                    }
+                    else if (x == MAX_TILES_X)
+                    {
+                        testingPosition.x += 1;
+                    }
+
+                    if (Map_IsDoorBlocked(state, testingPosition))
+                    {
+                        switch (spriteID) {
+                            case SPRITE_DOOR_OPENED_N:
+                                spriteID = SPRITE_DOOR_CLOSED_N;
+                            break;
+                            case SPRITE_DOOR_OPENED_S:
+                                spriteID = SPRITE_DOOR_CLOSED_S;
+                            break;
+                            case SPRITE_DOOR_OPENED_E:
+                                spriteID = SPRITE_DOOR_CLOSED_E;
+                            break;
+                            case SPRITE_DOOR_OPENED_W:
+                                spriteID = SPRITE_DOOR_CLOSED_W;
+                            break;
+                        }
+                    }
+                }
+                if (tileType >= TILE_WALL_EXT_CORNER_NW && tileType <= TILE_WALL_INT_CORNER_SE ||  (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E) ||  (spriteID >= SPRITE_DOOR_CLOSED_N && spriteID <= SPRITE_DOOR_CLOSED_E))
+                {
+                    rdAddSprite(LAYER_BACKGROUND, spriteID, {x * TILE_SIZE, y * TILE_SIZE});
                 }
             }
         }
     }
 
     // Draw doors to other rooms
+    if (state->options.debugEnabled)
     {
-        const int doorThickness = 10;
         Color doorColor = BROWN;
 
         if (Map_CanMove(state, DIR_UP))
         {
-            if (Map_GetBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
+            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
             {
                 doorColor = PURPLE;
             }
@@ -71,7 +111,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_DOWN))
         {
-            if (Map_GetBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
+            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
             {
                 doorColor = PURPLE;
             }
@@ -79,7 +119,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_LEFT))
         {
-            if (Map_GetBlocked(state, {state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
+            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
             {
                 doorColor = PURPLE;
             }
@@ -87,7 +127,7 @@ void Map_Render(st_GameState *state)
         }
         if (Map_CanMove(state, DIR_RIGHT))
         {
-            if (Map_GetBlocked(state, {state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
+            if (Map_IsDoorBlocked(state, {state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
             {
                 doorColor = PURPLE;
             }
@@ -398,13 +438,31 @@ static void minimapRender(st_GameState *state)
                     bool visited = Map_GetVisited(state, (Vector2){x, y});
                     if (state->options.debugEnabled)
                     {
-                        rdAddRect(LAYER_UI, {offset.x + x * tileSize, offset.y + y * tileSize, tileSize, tileSize}, {.color = color, .filled = visited});
+                        rdAddRect(LAYER_UI, {offset.x + x * tileSize + 1, offset.y + y * tileSize + 1, tileSize - 2, tileSize - 2}, {.color = color, .filled = visited});
                     }
                     else
                     {
+                        bool filled = true;
+                        bool canBeenSeen = false;
                         if (visited)
                         {
-                            rdAddRect(LAYER_UI, {offset.x + x * tileSize, offset.y + y * tileSize, tileSize, tileSize}, {.color = color, .filled = true});
+                            filled = true;
+                        }
+                        else
+                        {
+                            // If near a visited draw with tint
+                            canBeenSeen = Map_GetVisited(state, (Vector2){x + 1, y}) ||
+                                                Map_GetVisited(state, (Vector2){x - 1, y}) ||
+                                                Map_GetVisited(state, (Vector2){x, y + 1}) ||
+                                                Map_GetVisited(state, (Vector2){x, y - 1});
+                            if (canBeenSeen) {
+                                filled = false;
+                            }
+                        }
+
+                        if (visited || canBeenSeen)
+                        {
+                            rdAddRect(LAYER_UI, {offset.x + x * tileSize + 1, offset.y + y * tileSize + 1, tileSize - 2, tileSize - 2}, {.color = color, .filled = filled});
                         }
                     }
                 }
@@ -450,13 +508,13 @@ void Map_SetVisited(st_GameState *state, Vector2 indexInLevel, bool visited)
     state->floor.rooms[index].visited = visited;
 }
 
-bool Map_GetBlocked(st_GameState *state, Vector2 indexInLevel)
+bool Map_IsDoorBlocked(st_GameState *state, Vector2 indexInLevel)
 {
     int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
     return state->floor.rooms[index].blocked;
 }
 
-void Map_SetBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked)
+void Map_SetDoorBlocked(st_GameState *state, Vector2 indexInLevel, bool blocked)
 {
     int index = (int)(indexInLevel.y * state->floor.width + indexInLevel.x);
     state->floor.rooms[index].blocked = blocked;
@@ -549,13 +607,13 @@ static SpriteID Map_GetSpriteForTile(e_TileType tileType)
     case TILE_FLOOR_INNER_SE:
         return SPRITE_FLOOR_INNER_SE;
     case TILE_DOOR_N:
-        return SPRITE_DOOR_N;
+        return SPRITE_DOOR_OPENED_N;
     case TILE_DOOR_S:
-        return SPRITE_DOOR_S;
+        return SPRITE_DOOR_OPENED_S;
     case TILE_DOOR_W:
-        return SPRITE_DOOR_W;
+        return SPRITE_DOOR_OPENED_W;
     case TILE_DOOR_E:
-        return SPRITE_DOOR_E;
+        return SPRITE_DOOR_OPENED_E;
     case TILE_WATER:
         return SPRITE_WATER;
     case TILE_WATER_N:
@@ -582,8 +640,6 @@ static SpriteID Map_GetSpriteForTile(e_TileType tileType)
         return SPRITE_WATER_INNER_SW;
     case TILE_WATER_INNER_SE:
         return SPRITE_WATER_INNER_SE;
-    case TILE_WATER_NARROW:
-        return SPRITE_WATER_NARROW;
     case TILE_ROCK:
         return SPRITE_ROCK;
     default:

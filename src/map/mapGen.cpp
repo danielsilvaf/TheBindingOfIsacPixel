@@ -423,7 +423,7 @@ void writeLevel(st_GameState *state)
 
             if (type == ROOM_SPECIAL || type == ROOM_BLACKSMITH)
             {
-                Map_SetBlocked(state, room, true);
+                Map_SetDoorBlocked(state, room, true);
             }
             floor->rooms[index].layout = layouts[mask];
             GetRoomDesign(floor->rooms[index].layout, type, floor->rooms[index].objects);
@@ -549,13 +549,13 @@ static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
     else if (x == lastX && y == lastY)
         type = TILE_WALL_EXT_CORNER_SE;
     else if (y == 0)
-        type = !tileMap.east ? TILE_WALL_EXT_INNER_CORNER_NE : (!tileMap.west ? TILE_WALL_EXT_INNER_CORNER_NW : TILE_WALL_EXT_HORIZONTAL_S);
+        type = TILE_WALL_EXT_HORIZONTAL_S;
     else if (y == lastY)
-        type = !tileMap.east ? TILE_WALL_EXT_INNER_CORNER_SE : (!tileMap.west ? TILE_WALL_EXT_INNER_CORNER_SW : TILE_WALL_EXT_HORIZONTAL_N);
+        type = TILE_WALL_EXT_HORIZONTAL_N;
     else if (x == 0)
-        type = !tileMap.south ? TILE_WALL_EXT_INNER_CORNER_NE : (!tileMap.north ? TILE_WALL_EXT_INNER_CORNER_SE : TILE_WALL_EXT_VERTICAL_E);
+        type = TILE_WALL_EXT_VERTICAL_E;
     else if (x == lastX)
-        type = !tileMap.south ? TILE_WALL_EXT_INNER_CORNER_NW : (!tileMap.north ? TILE_WALL_EXT_INNER_CORNER_SW : TILE_WALL_EXT_VERTICAL_W);
+        type = TILE_WALL_EXT_VERTICAL_W;
 
     state->floor.rooms[roomIndex].tileType[tileIndexOf(tile)] = type;
 }

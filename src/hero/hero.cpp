@@ -108,7 +108,7 @@ void Hero_Update(st_GameState *state)
                 switch (doorDirection)
                 {
                 case DIR_UP:
-                    if (state->inputs.up && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
+                    if (state->inputs.up && !Map_IsDoorBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y - 1}))
                     {
                         state->hero.indexInLevel.y--;
                         state->hero.posInRoom = {ROOM_SIZE_X / 2, ROOM_SIZE_Y - TILE_SIZE * SPAWN_TILES_FROM_EDGE};
@@ -116,7 +116,7 @@ void Hero_Update(st_GameState *state)
                     }
                     break;
                 case DIR_DOWN:
-                    if (state->inputs.down && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
+                    if (state->inputs.down && !Map_IsDoorBlocked(state, (Vector2){state->hero.indexInLevel.x, state->hero.indexInLevel.y + 1}))
                     {
                         state->hero.indexInLevel.y++;
                         state->hero.posInRoom = {ROOM_SIZE_X / 2, TILE_SIZE * SPAWN_TILES_FROM_EDGE};
@@ -124,7 +124,7 @@ void Hero_Update(st_GameState *state)
                     }
                     break;
                 case DIR_LEFT:
-                    if (state->inputs.left && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
+                    if (state->inputs.left && !Map_IsDoorBlocked(state, (Vector2){state->hero.indexInLevel.x - 1, state->hero.indexInLevel.y}))
                     {
                         state->hero.indexInLevel.x--;
                         state->hero.posInRoom = {ROOM_SIZE_X - TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE_Y / 2};
@@ -132,7 +132,7 @@ void Hero_Update(st_GameState *state)
                     }
                     break;
                 case DIR_RIGHT:
-                    if (state->inputs.right && !Map_GetBlocked(state, (Vector2){state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
+                    if (state->inputs.right && !Map_IsDoorBlocked(state, (Vector2){state->hero.indexInLevel.x + 1, state->hero.indexInLevel.y}))
                     {
                         state->hero.indexInLevel.x++;
                         state->hero.posInRoom = {TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE_Y / 2};
@@ -240,7 +240,7 @@ static bool isDoorBlocked(st_GameState *state, e_Direction dir)
         return false;
     }
 
-    return Map_GetBlocked(state, index);
+    return Map_IsDoorBlocked(state, index);
 }
 
 static bool collidesWithBlockedDoor(st_GameState *state, Vector2 position)

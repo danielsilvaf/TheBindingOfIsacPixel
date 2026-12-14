@@ -95,12 +95,23 @@
     "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
   ],
   "terminal.integrated.defaultProfile.windows": "PowerShell",
-  "editor.formatOnSave": true,
   "editor.tabSize": 4,
   "editor.insertSpaces": true,
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
   "git.autofetch": true,
   "git.enableSmartCommit": true,
-  "extensions.ignoreRecommendations": false
+  "extensions.ignoreRecommendations": false,
+  "C_Cpp.formatting": "clangFormat",
+  "C_Cpp.clang_format_style": "{BasedOnStyle: LLVM, IndentWidth: 4, ContinuationIndentWidth: 4, ColumnLimit: 100, Cpp11BracedListStyle: true, BinPackArguments: false, AllowAllArgumentsOnNextLine: false, AlignAfterOpenBracket: AlwaysBreak}",
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "file",
+  "[cpp]": {
+    "editor.defaultFormatter": "ms-vscode.cpptools",
+    "editor.formatOnSave": true
+  },
+  "[c]": {
+    "editor.defaultFormatter": "ms-vscode.cpptools",
+    "editor.formatOnSave": true
+  }
 }

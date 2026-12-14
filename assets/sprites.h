@@ -230,12 +230,11 @@ static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
     },
 
     [SPRITE_FLOOR_HORIZONTAL_N] = {
-      .baseSprite = SPRITE_FLOOR_HORIZONTAL_N,
-      .rotation = 90
+      .rect = {192.0f, 1600.0f, 64.0f, 64.0f},
     },
     [SPRITE_FLOOR_HORIZONTAL_S] = {
       .baseSprite = SPRITE_FLOOR_HORIZONTAL_N,
-      .rotation = 90
+      .rotation = 180
     },
     [SPRITE_FLOOR_VERTICAL_W] = {
       .baseSprite = SPRITE_FLOOR_HORIZONTAL_N,

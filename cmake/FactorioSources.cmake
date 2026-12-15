@@ -17,6 +17,7 @@ set(FACTORIO_GAME_LIB_SOURCES
     src/floor/roomDesign.cpp
     src/enemies/enemies.cpp
     src/support/support.cpp
+    src/support/profiler.cpp
 )
 
 set(FACTORIO_ALL_SOURCES

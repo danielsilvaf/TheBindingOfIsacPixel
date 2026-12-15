@@ -206,7 +206,7 @@ static int collidesWithWalls(st_GameState *state, Vector2 proposedPosition)
         const st_Objects &object = Room_GetObject(room, i);
         if (object.type == OBJECT_WALL || object.type == OBJECT_WATER || object.type == OBJECT_ROCK)
         {
-            r = {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE, (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE, (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+            r = Room_GetObjectBounds(object);
             if (CheckCollisionRecs(proposedRect, r))
             {
                 return i; // Collision detected

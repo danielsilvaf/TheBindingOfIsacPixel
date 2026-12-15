@@ -1,5 +1,6 @@
 #pragma once
 #include "config.h"
+#include "enemiesDesign.h"
 #include "raylib.h"
 #include <vector>
 
@@ -55,13 +56,6 @@ typedef enum e_RoomType
     ROOM_BLACKSMITH = 5,
     ROOM_LIMIT = 6
 } e_RoomType;
-
-typedef enum e_EnemyType
-{
-    ENEMY_NONE = 0,
-    ENEMY_BASIC = 1,
-    ENEMY_LIMIT = 2
-} e_EnemyType;
 
 typedef enum e_Direction
 {
@@ -206,8 +200,7 @@ typedef struct st_GameRuntimeData
 typedef struct st_Enemy
 {
     Vector2 pos;
-    Vector2 size;
-    float health;
+    st_EnemyDef def;
     Rectangle collisionBox;
     e_EnemyType type;
 } st_Enemy;
@@ -233,6 +226,7 @@ typedef struct st_FloorDefinition
 {
     Vector2 floorSize{};
     std::vector<st_Room> rooms;
+    e_FloorLevel level;
 } st_FloorDefinition;
 
 typedef struct st_GameState

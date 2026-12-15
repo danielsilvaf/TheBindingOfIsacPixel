@@ -1,11 +1,11 @@
 #include "floor.h"
-#include "logger.h"
+#include "enemies/enemies.h"
 #include "floorDesign.h"
 #include "floorGen.h"
+#include "logger.h"
 #include "renderer.h"
 #include "roomDesign.h"
 #include <cstdlib>
-#include <cstring>
 #include <random>
 
 static void minimapRender(st_GameState *state);
@@ -63,7 +63,9 @@ void Floor_Init(st_GameState *state)
         }
 
         state->hero.posInFloor = {static_cast<float>(MAX_ROOMS_X / 2), static_cast<float>(MAX_ROOMS_Y / 2)};
-        ;
+        // TODO: just for testing
+        state->floor.level = FLOOR_L2;
+        Enemies_GenerateEnemies2Floor(state);
         Log_Message("Map rooms: %zu", state->floor.rooms.size());
         Log_Message("Map allocated size: %zu bytes", Floor_GetAllocatedSize(&state->floor));
     }

@@ -1,13 +1,16 @@
 #include "enemies.h"
+#include "enemiesDesign.h"
+#include "floor/floor.h"
 #include "hero/hero.h"
 #include "logger.h"
-#include "floor/floor.h"
 #include "raymath.h"
 #include "renderer.h"
 
 static e_EnemyType ChooseEnemyType(st_GameState *state);
 static int ChooseEnemyCount(st_GameState *state);
-static void GenerateRoom(st_GameState *state, int roomIndex);
+static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy);
+static void generateRoom(st_GameState *state, int roomIndex);
+st_Enemy CreateEnemyDefault(e_EnemyType type);
 
 void Enemies_Init(st_GameState *state) {}
 
@@ -18,7 +21,7 @@ void Enemies_Update(st_GameState *state)
     for (st_Enemy &enemy : room->enemies.enemies)
     {
         // Update enemy collision box
-        enemy.collisionBox = {enemy.pos.x, enemy.pos.y, enemy.size.x, enemy.size.y};
+        enemy.collisionBox = {enemy.pos.x, enemy.pos.y, enemy.def.size.x, enemy.def.size.y};
     }
 }
 
@@ -28,15 +31,25 @@ void Enemies_Render(st_GameState *state)
     st_Room *room = Floor_GetRoom(&state->floor, currentRoom);
     for (const st_Enemy &enemy : room->enemies.enemies)
     {
-        // Render each enemy here
+        Color enemyColor = RED;
+        switch (enemy.type)
+        {
+        case ENEMY_BASIC:
+            enemyColor = RED;
+            break;
+        case ENEMY_FAST:
+            enemyColor = BLUE;
+            break;
+        default:
+            break;
+        }
 
-        rdAddRect(LAYER_OBJECTS_TOP, enemy.collisionBox, {.color = RED, .filled = true});
+        rdAddRect(LAYER_OBJECTS_TOP, enemy.collisionBox, {.color = enemyColor, .filled = true});
     }
 }
 
-static void GenerateRoom(st_GameState *state, int roomIndex)
+static void generateRoom(st_GameState *state, int roomIndex)
 {
-    Log_Message("Spawning enemies for the room");
     st_Room *room = Floor_GetRoom(&state->floor, roomIndex);
     SM_ASSERT(!room, "Cannot generate enemies for an invalid room");
     room->enemies.enemies.clear();
@@ -50,43 +63,16 @@ static void GenerateRoom(st_GameState *state, int roomIndex)
         {
             const int enemyCount = ChooseEnemyCount(state);
             const e_EnemyType enemyType = ChooseEnemyType(state);
-            // choose enemy position to be within the room boundaries and with a minimum distance to hero
-            const Vector2 heroPos = state->hero.posInRoom;
-            Vector2 enemyPos = {0, 0};
-            while (true)
-            {
-                enemyPos.x = GetRandomValue(0, ROOM_SIZE_X);
-                enemyPos.y = GetRandomValue(0, ROOM_SIZE_Y);
-                if (Vector2Distance(enemyPos, heroPos) >= MIN_DISTANCE_TO_HERO)
-                {
-                    // Evaluate if the chosen position is valid (e.g., not colliding with obstacles)
-                    {
-                        const int objectsCount = room->objects.size();
-                        for (int i = 0; i < objectsCount; i++)
-                        {
-                            const st_Objects *object = &Room_GetObject(room, i);
-                            Rectangle objectRect = {object->cb.x1, object->cb.y1, object->cb.x2 - object->cb.x1, object->cb.y2 - object->cb.y1};
-                            if (CheckCollisionRecs({enemyPos.x, enemyPos.y, 20, 20}, objectRect))
-                            {
-                                continue;
-                            }
-                        }
-                    }
-
-                    break;
-                }
-            }
-
+            Log_Message("Spawning %d enemies of type %d for room %d", enemyCount, enemyType, roomIndex);
             for (int i = 0; i < enemyCount; i++)
             {
-                // Add enemy to the room with some random offset
-                float offsetX = GetRandomValue(-100, 100);
-                float offsetY = GetRandomValue(-100, 100);
-                st_Enemy enemy{};
-                enemy.type = enemyType;
-                enemy.pos = {enemyPos.x + offsetX, enemyPos.y + offsetY};
-                enemy.size = {20, 20};
-
+                st_Enemy enemy = CreateEnemyDefault(enemyType);
+                if (!ChooseEnemyPosition(room, state->hero.posInRoom, enemy))
+                {
+                    SM_WARNING("Could not find a valid enemy spawn position in room %d", roomIndex);
+                    break;
+                }
+                enemy.collisionBox = {enemy.pos.x, enemy.pos.y, enemy.def.size.x, enemy.def.size.y};
                 Enemies_AddEnemy(state, std::move(enemy), roomIndex);
             }
         }
@@ -107,24 +93,57 @@ static void GenerateRoom(st_GameState *state, int roomIndex)
 
 static e_EnemyType ChooseEnemyType(st_GameState *state)
 {
-    // TODO: at the moment just return basic. Later need to implement proper enemy selection logic
-    // based on floor, room type, and other game state factors
-    return ENEMY_BASIC;
+    const st_EnemyFloorDef &floorDef = ENEMY_FLOOR_DEF_LIST[state->floor.level];
+    return (e_EnemyType)GetRandomValue(floorDef.minEnemyLevel, floorDef.maxEnemyLevel);
 }
 
 static int ChooseEnemyCount(st_GameState *state)
 {
-    // TODO: at the moment just return a random count. Later need to implement proper enemy count selection logic
-    // based on floor, room type, and other game state factors
-    return GetRandomValue(0, static_cast<int>(MAX_ENEMIES_PER_ROOM) - 1);
+    const st_EnemyFloorDef &floorDef = ENEMY_FLOOR_DEF_LIST[state->floor.level];
+    return GetRandomValue(floorDef.minEnemyCountPerRoom, floorDef.maxEnemyCountPerRoom);
 }
 
-void Enemies_GenerateFloor(st_GameState *state)
+static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy)
+{
+    if (enemy.def.size.x <= 0 || enemy.def.size.y <= 0 || enemy.def.size.x > ROOM_SIZE_X || enemy.def.size.y > ROOM_SIZE_Y)
+    {
+        return false;
+    }
+
+    const int maxAttempts = 100;
+    for (int attempts = 0; attempts < maxAttempts; ++attempts)
+    {
+        const Vector2 pos = {static_cast<float>(GetRandomValue(0, static_cast<int>(ROOM_SIZE_X - enemy.def.size.x))), static_cast<float>(GetRandomValue(0, static_cast<int>(ROOM_SIZE_Y - enemy.def.size.y)))};
+        if (Vector2Distance(pos, heroPos) < MIN_DISTANCE_TO_HERO)
+        {
+            continue;
+        }
+
+        const Rectangle enemyBounds = {pos.x, pos.y, enemy.def.size.x, enemy.def.size.y};
+        bool blocked = false;
+        for (const st_Objects &object : room->objects)
+        {
+            if ((object.type == OBJECT_WALL || object.type == OBJECT_ROCK || object.type == OBJECT_WATER) && CheckCollisionRecs(enemyBounds, Room_GetObjectBounds(object)))
+            {
+                blocked = true;
+                break;
+            }
+        }
+        if (!blocked)
+        {
+            enemy.pos = pos;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Enemies_GenerateEnemies2Floor(st_GameState *state)
 {
     const int numberOfRooms = state->floor.rooms.size();
     for (int i = 0; i < numberOfRooms; i++)
     {
-        GenerateRoom(state, i);
+        generateRoom(state, i);
     }
 }
 
@@ -191,4 +210,13 @@ void Enemies_ClearRoom(st_GameState *state, int roomIndex)
     {
         room->enemies.enemies.clear();
     }
+}
+
+st_Enemy CreateEnemyDefault(e_EnemyType type)
+{
+    st_EnemyDef def = ENEMY_DEF_LIST[type];
+    st_Enemy enemy{};
+    enemy.type = type;
+    enemy.def = def;
+    return enemy;
 }

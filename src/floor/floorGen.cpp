@@ -1,7 +1,7 @@
 #include "floorGen.h"
 #include "enemies.h"
-#include "logger.h"
 #include "floor.h"
+#include "logger.h"
 #include "roomDesign.h"
 #include <array>
 #include <queue>
@@ -426,7 +426,6 @@ void writeLevel(st_GameState *state)
             Floor_AddRoom(floor, std::move(newRoom));
         }
     }
-    Enemies_GenerateFloor(state);
 }
 
 bool tileIsWall(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
@@ -606,7 +605,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
         if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosNorth.x && tile.y == doorPosNorth.y)
         {
             Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
-                                                                TILE_DOOR_N); // Mark the tile as floor corner for reference
+                             TILE_DOOR_N); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door South
@@ -614,7 +613,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
         if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosSouth.x && tile.y == doorPosSouth.y)
         {
             Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
-                                                                TILE_DOOR_S); // Mark the tile as floor corner for reference
+                             TILE_DOOR_S); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door West
@@ -622,7 +621,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
         if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosWest.x && tile.y == doorPosWest.y)
         {
             Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
-                                                                TILE_DOOR_W); // Mark the tile as floor corner for reference
+                             TILE_DOOR_W); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door East
@@ -630,7 +629,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
         if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosEast.x && tile.y == doorPosEast.y)
         {
             Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
-                                                                TILE_DOOR_E); // Mark the tile as floor corner for reference
+                             TILE_DOOR_E); // Mark the tile as floor corner for reference
         }
     }
 }

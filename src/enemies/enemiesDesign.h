@@ -1,0 +1,92 @@
+#pragma once
+#include "raylib.h"
+
+typedef enum e_FloorLevel
+{
+    FLOOR_NONE = 0,
+    FLOOR_L1,
+    FLOOR_L2,
+    FLOOR_COUNT
+} e_FloorLevel;
+
+typedef enum e_EnemyType
+{
+    ENEMY_NONE = 0,
+    ENEMY_BASIC,
+    ENEMY_FAST,
+    ENEMY_COUNT
+} e_EnemyType;
+
+typedef struct st_EnemyFloorDef
+{
+    e_EnemyType minEnemyLevel;
+    e_EnemyType maxEnemyLevel;
+    int minEnemyCountPerRoom;
+    int maxEnemyCountPerRoom;
+} st_EnemyFloorDef;
+
+typedef struct st_EnemyDef
+{
+    Vector2 size;
+    float health;
+    float velocity;
+    float damage;
+    float attackSpeed;
+    float range;
+} st_EnemyDef;
+
+static const st_EnemyFloorDef ENEMY_FLOOR_DEF_LIST[FLOOR_COUNT] = {
+    [FLOOR_NONE] =
+        {
+            .minEnemyLevel = ENEMY_NONE,
+            .maxEnemyLevel = ENEMY_NONE,
+            .minEnemyCountPerRoom = 0,
+            .maxEnemyCountPerRoom = 0,
+        },
+    [FLOOR_L1] =
+        {
+            .minEnemyLevel = ENEMY_BASIC,
+            .maxEnemyLevel = ENEMY_BASIC,
+            .minEnemyCountPerRoom = 1,
+            .maxEnemyCountPerRoom = 3,
+        },
+    [FLOOR_L2] =
+        {
+            .minEnemyLevel = ENEMY_BASIC,
+            .maxEnemyLevel = ENEMY_FAST,
+            .minEnemyCountPerRoom = 2,
+            .maxEnemyCountPerRoom = 4,
+        }
+
+};
+
+static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
+    [ENEMY_NONE] =
+        {
+            .size = {0.0f, 0.0f},
+            .health = 0.0f,
+            .velocity = 0.0f,
+            .damage = 0.0f,
+            .attackSpeed = 0.0f,
+            .range = 0.0f,
+        },
+    [ENEMY_BASIC] =
+        {
+            .size = {20.0f, 20.0f},
+            .health = 100.0f,
+            .velocity = 1.0f,
+            .damage = 10.0f,
+            .attackSpeed = 1.0f,
+            .range = 50.0f,
+        },
+    [ENEMY_FAST] =
+        {
+            .size = {15.0f, 15.0f},
+            .health = 75.0f,
+            .velocity = 2.0f,
+            .damage = 8.0f,
+            .attackSpeed = 1.5f,
+            .range = 40.0f,
+        }
+
+};

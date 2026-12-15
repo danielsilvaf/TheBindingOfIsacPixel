@@ -1,7 +1,8 @@
 #include "game.h"
 #include "enemies/enemies.h"
-#include "hero/hero.h"
 #include "floor/floor.h"
+#include "hero/hero.h"
+#include "profiler.h"
 #include "renderer.h"
 #include <cstdio>
 
@@ -72,6 +73,7 @@ void Game_Update(st_GameState *state)
     }
 
     state->runStatistics.timeElapsed += state->runtime.dt;
+    MEASURE_SCOPE("FRAME_RATE");
 }
 
 void Game_Render(st_GameState *state)

@@ -20,6 +20,13 @@ const st_Objects &Room_GetObject(const st_Room *room, size_t index)
     return room->objects[index];
 }
 
+Rectangle Room_GetObjectBounds(const st_Objects &object)
+{
+    return {object.cb.x1 * TILE_SIZE, object.cb.y1 * TILE_SIZE,
+            (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE,
+            (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+}
+
 void Room_SetObject(st_Room *room, size_t index, const st_Objects &value)
 {
     SM_ASSERT(index >= room->objects.size(), "Invalid object index");

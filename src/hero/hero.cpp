@@ -40,6 +40,11 @@ void Hero_Update(st_GameState *state)
         Vector2 moveAmmount = {0};
         moveAmmount.y = (state->inputs.up * -delta + state->inputs.down * delta);
         moveAmmount.x = (state->inputs.left * -delta) + (state->inputs.right * delta);
+        if (moveAmmount.x != 0 && moveAmmount.y != 0)
+        {
+            moveAmmount.x *= 0.70710678f; // 1/sqrt(2)
+            moveAmmount.y *= 0.70710678f; // 1/sqrt(2)
+        }
         // Handle hero collision with bb in the room
         {
             st_Room *currentRoom = Floor_GetRoom(&state->floor, state->hero.posInFloor);
@@ -105,7 +110,8 @@ void Hero_Update(st_GameState *state)
         for (int dir = DIR_UP; dir <= DIR_RIGHT; dir++)
         {
             e_Direction doorDirection = (e_Direction)dir;
-            if (collidesWithDoor(state->hero.posInRoom, state->hero.size, doorDirection))
+            if (collidesWithDoor(state->hero.posInRoom, state->hero.size, doorDirection) &&
+                Floor_CanMove(state, doorDirection))
             {
 
                 // Handle room transition here
@@ -161,9 +167,7 @@ void Hero_Update(st_GameState *state)
         }
     }
 
-    if (previousRoom.x != state->hero.posInFloor.x || previousRoom.y != state->hero.posInFloor.y ||
-        previousTileX != static_cast<int>(state->hero.posInRoom.x / TILE_SIZE) ||
-        previousTileY != static_cast<int>(state->hero.posInRoom.y / TILE_SIZE))
+    if (previousRoom.x != state->hero.posInFloor.x || previousRoom.y != state->hero.posInFloor.y || previousTileX != static_cast<int>(state->hero.posInRoom.x / TILE_SIZE) || previousTileY != static_cast<int>(state->hero.posInRoom.y / TILE_SIZE))
     {
         Enemies_RecalculateFlowField(state);
     }

@@ -12,6 +12,17 @@ static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &
 static void generateRoom(st_GameState *state, int roomIndex);
 st_Enemy CreateEnemyDefault(e_EnemyType type);
 
+constexpr Vector2 directions[] = {
+    {0, -1}, // North
+    {0, 1},  // South
+    {1, 0},  // East
+    {-1, 0}, // West
+    {1, 1},  // South-East
+    {-1, 1}, // South-West
+    {1, -1}, // North-East
+    {-1, -1} // North-West
+};
+
 void Enemies_Init(st_GameState *state) {}
 
 void Enemies_Update(st_GameState *state)
@@ -20,6 +31,42 @@ void Enemies_Update(st_GameState *state)
     st_Room *room = Floor_GetRoom(&state->floor, currentRoom);
     for (st_Enemy &enemy : room->enemies.enemies)
     {
+
+        // implemenet enemy AI movement logic here
+        {
+            const Vector2 currentEnemyPos = enemy.pos;
+            const Vector2 currentEnemyTile = {(int)(currentEnemyPos.x / TILE_SIZE), (int)(currentEnemyPos.y / TILE_SIZE)};
+            if (currentEnemyPos.x < 0 || currentEnemyPos.y < 0 || currentEnemyTile.x >= MAX_TILES_X || currentEnemyTile.y >= MAX_TILES_Y)
+            {
+                SM_WARNING("Enemy outside the room cannot follow the flow field");
+                continue;
+            }
+            const int currentEnemyTileIndex = currentEnemyTile.x + currentEnemyTile.y * MAX_TILES_X;
+            const int currentScore = state->runtime.enemiesFlowField[currentEnemyTileIndex];
+            int bestScore = currentScore;
+            Vector2 bestDirection = {0, 0};
+            // Search what is the best direction to go
+            for (const Vector2 &dir : directions)
+            {
+                Vector2 neighborTile = {currentEnemyTile.x + (int)dir.x, currentEnemyTile.y + (int)dir.y};
+                if (neighborTile.x < 0 || neighborTile.y < 0 || neighborTile.x >= MAX_TILES_X || neighborTile.y >= MAX_TILES_Y)
+                {
+                    continue;
+                }
+                int neighborTileIndex = neighborTile.x + neighborTile.y * MAX_TILES_X;
+                int neighborScore = state->runtime.enemiesFlowField[neighborTileIndex];
+                if (neighborScore >= 0 && neighborScore < bestScore)
+                {
+                    bestScore = neighborScore;
+                    bestDirection = dir;
+                }
+            }
+
+            // We already have the dir vector need to apply movement
+            enemy.pos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
+            enemy.pos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
+        }
+
         // Update enemy collision box
         enemy.collisionBox = {enemy.pos.x, enemy.pos.y, enemy.def.size.x, enemy.def.size.y};
     }
@@ -219,4 +266,78 @@ st_Enemy CreateEnemyDefault(e_EnemyType type)
     enemy.type = type;
     enemy.def = def;
     return enemy;
+}
+
+void Enemies_RecalculateFlowField(st_GameState *state)
+{
+    for (int i = 0; i < MAX_TILES; i++)
+    {
+        state->runtime.enemiesFlowField[i] = -1;
+    }
+
+    const Vector2 heroPos = state->hero.posInRoom;
+    if (heroPos.x < 0 || heroPos.y < 0 || heroPos.x >= ROOM_SIZE_X || heroPos.y >= ROOM_SIZE_Y)
+    {
+        SM_ERROR("Cannot calculate flow field: hero is outside the room");
+        return;
+    }
+
+    const st_Room *room = Floor_GetRoom(&state->floor, state->hero.posInFloor);
+    if (!room)
+    {
+        SM_ERROR("Cannot calculate flow field: hero is in an invalid room");
+        return;
+    }
+
+    for (const st_Objects &object : room->objects)
+    {
+        if (object.cb.x1 < 0 || object.cb.y1 < 0 || object.cb.x2 >= MAX_TILES_X || object.cb.y2 >= MAX_TILES_Y)
+        {
+            SM_ERROR("Cannot calculate flow field: object is outside the room");
+            return;
+        }
+        for (int y = object.cb.y1; y <= object.cb.y2; ++y)
+        {
+            for (int x = object.cb.x1; x <= object.cb.x2; ++x)
+            {
+                state->runtime.enemiesFlowField[y * MAX_TILES_X + x] = ENEMIES_FLOW_BLOCKED;
+            }
+        }
+    }
+
+    const int heroX = static_cast<int>(heroPos.x / TILE_SIZE);
+    const int heroY = static_cast<int>(heroPos.y / TILE_SIZE);
+    const int heroTileIndex = heroY * MAX_TILES_X + heroX;
+    if (state->runtime.enemiesFlowField[heroTileIndex] == ENEMIES_FLOW_BLOCKED)
+    {
+        SM_WARNING("Cannot calculate flow field: hero is on a blocked tile");
+        return;
+    }
+
+    int pending[MAX_TILES];
+    int head = 0;
+    int tail = 0;
+    state->runtime.enemiesFlowField[heroTileIndex] = 0;
+    pending[tail++] = heroTileIndex;
+    while (head < tail)
+    {
+        const int tileIndex = pending[head++];
+        const int x = tileIndex % MAX_TILES_X;
+        const int y = tileIndex / MAX_TILES_X;
+        for (Vector2 direction : directions)
+        {
+            const int nextX = x + static_cast<int>(direction.x);
+            const int nextY = y + static_cast<int>(direction.y);
+            if (nextX < 0 || nextY < 0 || nextX >= MAX_TILES_X || nextY >= MAX_TILES_Y)
+            {
+                continue;
+            }
+            const int nextIndex = nextY * MAX_TILES_X + nextX;
+            if (state->runtime.enemiesFlowField[nextIndex] == -1)
+            {
+                state->runtime.enemiesFlowField[nextIndex] = state->runtime.enemiesFlowField[tileIndex] + 1;
+                pending[tail++] = nextIndex;
+            }
+        }
+    }
 }

@@ -2,6 +2,8 @@
 
 #include "datatypes.h"
 
+constexpr int ENEMIES_FLOW_BLOCKED = MAX_TILES;
+
 void Enemies_Init(st_GameState *state);
 void Enemies_Update(st_GameState *state);
 void Enemies_Render(st_GameState *state);
@@ -13,3 +15,4 @@ void Enemies_ClearAllRooms(st_GameState *state);
 void Enemies_ClearCurrentRoom(st_GameState *state);
 void Enemies_ClearRoom(st_GameState *state, int roomIndex);
 st_Enemy *Enemies_GetEnemy(st_GameState *state, size_t index);
+void Enemies_RecalculateFlowField(st_GameState *state);

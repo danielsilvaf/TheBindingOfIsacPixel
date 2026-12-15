@@ -74,7 +74,7 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
         {
             .size = {20.0f, 20.0f},
             .health = 100.0f,
-            .velocity = 1.0f,
+            .velocity = 100.0f,
             .damage = 10.0f,
             .attackSpeed = 1.0f,
             .range = 50.0f,
@@ -83,7 +83,7 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
         {
             .size = {15.0f, 15.0f},
             .health = 75.0f,
-            .velocity = 2.0f,
+            .velocity = 50.0f,
             .damage = 8.0f,
             .attackSpeed = 1.5f,
             .range = 40.0f,

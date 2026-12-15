@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "logger.h"
+#include "profiler.h"
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -332,6 +333,7 @@ int main()
     // Main game loop
     while (!WindowShouldClose())
     {
+        _ScopeTimer frameTimer = _profiler_start("FRAME_RATE");
         reloadTimer += GetFrameTime();
 
         if (IsKeyPressed(KEY_F5) || reloadTimer >= 0.50f)
@@ -355,6 +357,7 @@ int main()
 
         gameCode.update(gameState.get());
         gameCode.render(gameState.get());
+        _profiler_stop(&frameTimer);
     }
 
     UnloadGameCode(&gameCode);

@@ -368,6 +368,16 @@ void Floor_Render(st_GameState *state)
                         break;
                     }
                     rdAddText(LAYER_DECALS, (Vector2){x * TILE_SIZE, y * TILE_SIZE}, buffer);
+
+                    // Render Flow field values for debugging
+                    if (state->options.debugEnabled)
+                    {
+                        const int tileIndex = y * MAX_TILES_X + x;
+                        char flowFieldBuffer[8];
+                        const int score = state->runtime.enemiesFlowField[tileIndex];
+                        snprintf(flowFieldBuffer, sizeof(flowFieldBuffer), "%d", score == ENEMIES_FLOW_BLOCKED ? 100 : score);
+                        rdAddText(LAYER_DECALS, (Vector2){x * TILE_SIZE, y * TILE_SIZE + 32}, flowFieldBuffer);
+                    }
                 }
             }
         }

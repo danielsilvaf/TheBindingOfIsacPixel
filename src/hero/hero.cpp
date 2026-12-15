@@ -1,8 +1,8 @@
 #include "hero.h"
 #include "enemies/enemies.h"
-#include "logger.h"
 #include "floor/floor.h"
 #include "floor/roomDesign.h"
+#include "logger.h"
 #include "renderer.h"
 #include <cstdio>
 
@@ -23,11 +23,15 @@ void Hero_Init(st_GameState *state)
         state->hero.velocity = 400.0f;        // Example initial velocity
         state->hero.size = (Vector2){32, 96}; // Example player size
         state->hero.health = 100.0f;          // Example initial health
+        Enemies_RecalculateFlowField(state);
     }
 }
 
 void Hero_Update(st_GameState *state)
 {
+    const Vector2 previousRoom = state->hero.posInFloor;
+    const int previousTileX = static_cast<int>(state->hero.posInRoom.x / TILE_SIZE);
+    const int previousTileY = static_cast<int>(state->hero.posInRoom.y / TILE_SIZE);
     const bool hasPlayerInputed = state->inputs.up || state->inputs.down || state->inputs.left || state->inputs.right;
     // Move the player within the current room based on the direction and velocity
     if (hasPlayerInputed)
@@ -155,6 +159,13 @@ void Hero_Update(st_GameState *state)
                 room->visited = true;
             }
         }
+    }
+
+    if (previousRoom.x != state->hero.posInFloor.x || previousRoom.y != state->hero.posInFloor.y ||
+        previousTileX != static_cast<int>(state->hero.posInRoom.x / TILE_SIZE) ||
+        previousTileY != static_cast<int>(state->hero.posInRoom.y / TILE_SIZE))
+    {
+        Enemies_RecalculateFlowField(state);
     }
 
     state->hero.collisionBox = (Rectangle){state->hero.posInRoom.x - state->hero.size.x / 2, state->hero.posInRoom.y - state->hero.size.y / 2, state->hero.size.x, state->hero.size.y};

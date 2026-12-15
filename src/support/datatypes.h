@@ -195,6 +195,7 @@ typedef struct st_GameRuntimeData
 {
     RuntimeConfig config;
     float dt;
+    int enemiesFlowField[MAX_TILES];
 } st_GameRuntimeData;
 
 typedef struct st_Enemy

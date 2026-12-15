@@ -15,6 +15,7 @@ typedef struct
     uint64_t call_count[HISTORY_SECONDS];
     double total_time[HISTORY_SECONDS];
     double max_time[HISTORY_SECONDS];
+    time_t second[HISTORY_SECONDS];
 } ProfileHistory;
 
 typedef struct
@@ -27,7 +28,8 @@ typedef struct ProfilerState
 {
     ProfileEntry entries[MAX_PROFILES];
     size_t count;
-    time_t start_time;
+    double start_time;
+    time_t last_report_time;
 } ProfilerState;
 
 extern ProfilerState g_profiler;
@@ -43,7 +45,6 @@ typedef struct
 {
     const char *name;
     double start;
-    int time_index;
 } _ScopeTimer;
 
 _ScopeTimer _profiler_start(const char *name);

@@ -31,7 +31,7 @@ void Enemies_Update(st_GameState *state)
     st_Room *room = Floor_GetRoom(&state->floor, currentRoom);
     for (st_Enemy &enemy : room->enemies.enemies)
     {
-
+        Vector2 proposedPos = enemy.pos;
         // implemenet enemy AI movement logic here
         {
             const Vector2 currentEnemyPos = enemy.pos;
@@ -63,10 +63,15 @@ void Enemies_Update(st_GameState *state)
             }
 
             // We already have the dir vector need to apply movement
-            enemy.pos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
-            enemy.pos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
+            proposedPos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
+            proposedPos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
         }
 
+        // implement enemy collision with room boundaries and other enemies
+        {
+            // TODO: implement physics-based collision with room boundaries and other enemies
+            enemy.pos = proposedPos;
+        }
         // Update enemy collision box
         enemy.collisionBox = {enemy.pos.x, enemy.pos.y, enemy.def.size.x, enemy.def.size.y};
     }

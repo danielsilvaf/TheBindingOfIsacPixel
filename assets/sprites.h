@@ -2,7 +2,8 @@
 
 #include "raylib.h"
 
-typedef struct rdSpriteDef {
+typedef struct rdSpriteDef
+{
     Rectangle rect;
     int baseSprite;
     int frameCount;
@@ -12,7 +13,8 @@ typedef struct rdSpriteDef {
     float rotation;
 } rdSpriteDef;
 
-typedef enum SpriteID {
+typedef enum SpriteID
+{
     SPRITE_NONE,
     SPRITE_HERO,
     SPRITE_WALL_EXT_CORNER_NW,

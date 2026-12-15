@@ -1,13 +1,12 @@
 #include "roomDesign.h"
 #include <algorithm>
+#include <cstddef>
 #include <iterator>
 #include <random>
-#include <cstddef>
 
 template <std::size_t N>
 static void selectRoomDesign(
-    e_RoomType type,
-    std::vector<st_Objects> &objects,
+    e_RoomType type, std::vector<st_Objects> &objects,
     const st_Objects (&designs)[N][MAX_OBJECTS_PER_ROOM])
 {
     int selected = 0;
@@ -18,8 +17,11 @@ static void selectRoomDesign(
     }
 
     const auto &design = designs[selected];
-    objects.reserve(std::count_if(std::begin(design), std::end(design),
-                                  [](const st_Objects &object) { return object.type != OBJECT_NONE; }));
+    objects.reserve(
+        std::count_if(
+            std::begin(design),
+            std::end(design),
+            [](const st_Objects &object) { return object.type != OBJECT_NONE; }));
     for (const st_Objects &object : design)
     {
         if (object.type != OBJECT_NONE)

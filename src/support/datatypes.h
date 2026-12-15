@@ -1,14 +1,13 @@
 #pragma once
 #include "config.h"
-#include "logger.h"
 #include "raylib.h"
-#include <utility>
 #include <vector>
 
 #define MAX_ROOMS_X (20)
 #define MAX_ROOMS_Y (20)
 #define MAX_ROOMS (MAX_ROOMS_X * MAX_ROOMS_Y)
 #define MAX_ROOMS_PER_FLOOR (50)
+#define MAX_ENEMIES_PER_ROOM (16)
 
 #define MAX_TILES_X (19)
 #define MAX_TILES_Y (15)
@@ -21,7 +20,10 @@
 #define SPAWN_TILES_FROM_EDGE (3)
 #define MAX_OBJECTS_PER_ROOM (16)
 
-typedef enum e_RoomLayout {
+#define MIN_DISTANCE_TO_HERO (100.0f)
+
+typedef enum e_RoomLayout
+{
     ROOM_LAYOUT_EMPTY = 0,
     ROOM_LAYOUT_NSEW = 1,
     ROOM_LAYOUT_NSE = 2,
@@ -43,7 +45,8 @@ typedef enum e_RoomLayout {
     ROOM_LAYOUT_LIMIT = 16
 } e_RoomLayout;
 
-typedef enum e_RoomType {
+typedef enum e_RoomType
+{
     ROOM_EMPTY = 0,
     ROOM_START = 1,
     ROOM_NORMAL = 2,
@@ -53,7 +56,15 @@ typedef enum e_RoomType {
     ROOM_LIMIT = 6
 } e_RoomType;
 
-typedef enum e_Direction {
+typedef enum e_EnemyType
+{
+    ENEMY_NONE = 0,
+    ENEMY_BASIC = 1,
+    ENEMY_LIMIT = 2
+} e_EnemyType;
+
+typedef enum e_Direction
+{
     DIR_NONE = 0,
     DIR_UP = 1,
     DIR_DOWN = 2,
@@ -61,7 +72,8 @@ typedef enum e_Direction {
     DIR_RIGHT = 4
 } e_Direction;
 
-typedef enum e_TileType {
+typedef enum e_TileType
+{
     TILE_EMPTY = 0,
 
     TILE_WALL_EXT_CORNER_NW,
@@ -119,7 +131,8 @@ typedef enum e_TileType {
     TILE_LIMIT
 } e_TileType;
 
-typedef enum e_ObjectType {
+typedef enum e_ObjectType
+{
     OBJECT_NONE = 0,
     OBJECT_WALL,
     OBJECT_ROCK,
@@ -127,7 +140,8 @@ typedef enum e_ObjectType {
     OBJECT_LIMIT
 } e_ObjectType;
 
-typedef struct st_MapGenTunning {
+typedef struct st_FloorGenTunning
+{
     int density;                   // Depth of the level.
     int maxAttempts;               // Maximum number of attempts to generate the level.
     int minGeneratedRooms;         // Minimum number of rooms that must be generated.
@@ -135,28 +149,32 @@ typedef struct st_MapGenTunning {
     int maxDistanceFromStart;      // Maximum distance from the start room.
     float specialDoubleRoomChance; // Chance to place a special room.
     float blacksmithRoomChance;    // Chance to place a blacksmith room.
-} st_MapGenTunning;
+} st_FloorGenTunning;
 
-typedef struct st_RunStatistics {
+typedef struct st_RunStatistics
+{
     float timeElapsed; // Time elapsed during the run.
     int roomsVisited;
     int enemiesDefeated;
     int itemsCollected;
 } st_RunStatistics;
 
-typedef struct st_CollisionBox {
+typedef struct st_CollisionBox
+{
     float x1;
     float y1;
     float x2;
     float y2;
 } st_CollisionBox;
 
-typedef struct st_Objects {
+typedef struct st_Objects
+{
     st_CollisionBox cb;
     e_ObjectType type;
 } st_Objects;
 
-typedef struct st_Hero {
+typedef struct st_Hero
+{
     Vector2 posInRoom;
     Vector2 posInFloor;
     float velocity;
@@ -165,68 +183,42 @@ typedef struct st_Hero {
     float health;
 } st_Hero;
 
-typedef struct st_Inputs {
+typedef struct st_Inputs
+{
     bool up;
     bool down;
     bool left;
     bool right;
 } st_Inputs;
 
-typedef struct st_Options {
+typedef struct st_Options
+{
     bool debugEnabled;
     bool hotReload;
 } st_Options;
 
-typedef struct st_GameRuntimeData {
+typedef struct st_GameRuntimeData
+{
     RuntimeConfig config;
     float dt;
 } st_GameRuntimeData;
 
-typedef struct st_Room {
-  public:
-    Vector2 getGridPosition() const { return gridPosition; }
-    void setGridPosition(Vector2 position) { gridPosition = position; }
+typedef struct st_Enemy
+{
+    Vector2 pos;
+    Vector2 size;
+    float health;
+    Rectangle collisionBox;
+    e_EnemyType type;
+} st_Enemy;
 
-    e_RoomLayout getLayout() const { return layout; }
-    void setLayout(e_RoomLayout value) { layout = value; }
+typedef struct st_Enemies
+{
+    std::vector<st_Enemy> enemies;
+} st_Enemies;
 
-    e_RoomType getType() const { return type; }
-    void setType(e_RoomType value) { type = value; }
-
-    bool getVisited() const { return visited; }
-    void setVisited(bool value) { visited = value; }
-
-    bool getBlocked() const { return blocked; }
-    void setBlocked(bool value) { blocked = value; }
-
-    e_TileType getTileType(size_t index) const {
-        SM_ASSERT(index >= MAX_TILES, "Invalid tile index");
-        return tileType[index];
-    }
-
-    void setTileType(size_t index, e_TileType value) {
-        SM_ASSERT(index >= MAX_TILES, "Invalid tile index");
-        tileType[index] = value;
-    }
-
-    const std::vector<st_Objects> &getObjects() const { return objects; }
-
-    void setObjects(std::vector<st_Objects> value) {
-        SM_ASSERT(value.size() > MAX_OBJECTS_PER_ROOM, "Too many room objects");
-        objects = std::move(value);
-    }
-
-    const st_Objects &getObject(size_t index) const {
-        SM_ASSERT(index >= objects.size(), "Invalid object index");
-        return objects[index];
-    }
-
-    void setObject(size_t index, const st_Objects &value) {
-        SM_ASSERT(index >= objects.size(), "Invalid object index");
-        objects[index] = value;
-    }
-
-  private:
+typedef struct st_Room
+{
     Vector2 gridPosition = {-1, -1};
     e_RoomLayout layout = ROOM_LAYOUT_EMPTY;
     e_RoomType type = ROOM_EMPTY;
@@ -234,63 +226,17 @@ typedef struct st_Room {
     bool blocked = false;
     e_TileType tileType[MAX_TILES]{};
     std::vector<st_Objects> objects;
+    st_Enemies enemies;
 } st_Room;
 
-typedef struct st_FloorDefinition {
-  public:
-    Vector2 getRoomSize() const { return floorSize; }
-
-    void setRoomSize(Vector2 size) { floorSize = size; }
-
-    void addRoom(st_Room room) {
-        SM_ASSERT(rooms.size() >= MAX_ROOMS_PER_FLOOR, "Failed to add room to floor");
-        Vector2 position = room.getGridPosition();
-        SM_ASSERT(
-            position.x < 0 || position.y < 0 || position.x >= floorSize.x ||
-                position.y >= floorSize.y || getRoom(position) != nullptr,
-            "Invalid room position");
-        rooms.push_back(std::move(room));
-    }
-
-    st_Room *getRoom(Vector2 position) {
-        if (position.x < 0 || position.y < 0 || position.x >= floorSize.x ||
-            position.y >= floorSize.y) {
-            return nullptr;
-        }
-        for (st_Room &room : rooms) {
-            Vector2 roomPosition = room.getGridPosition();
-            if (roomPosition.x == position.x && roomPosition.y == position.y) {
-                return &room;
-            }
-        }
-        return nullptr;
-    }
-
-    size_t getRoomCount() const { return rooms.size(); }
-
-    size_t getAllocatedSize() const {
-        size_t bytes = sizeof(*this) + rooms.capacity() * sizeof(st_Room);
-        for (const st_Room &room : rooms) {
-            bytes += room.getObjects().capacity() * sizeof(st_Objects);
-        }
-        return bytes;
-    }
-
-    bool isFull() const { return rooms.size() >= MAX_ROOMS_PER_FLOOR; }
-
-    void clearRooms() { rooms.clear(); }
-
-    void reserveRooms(size_t count) {
-        SM_ASSERT(count > MAX_ROOMS_PER_FLOOR, "Too many rooms to reserve");
-        rooms.reserve(count);
-    }
-
-  private:
+typedef struct st_FloorDefinition
+{
     Vector2 floorSize{};
     std::vector<st_Room> rooms;
 } st_FloorDefinition;
 
-typedef struct st_GameState {
+typedef struct st_GameState
+{
     st_GameRuntimeData runtime;
     st_FloorDefinition floor;
     st_Hero hero;

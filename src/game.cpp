@@ -1,8 +1,9 @@
-#include <cstdio>
 #include "game.h"
-#include "map/map.h"
+#include "enemies/enemies.h"
 #include "hero/hero.h"
+#include "floor/floor.h"
 #include "renderer.h"
+#include <cstdio>
 
 static void gameUpdateSpriteAtlas(void);
 static void gameUpdateInputs(st_GameState *state);
@@ -40,8 +41,9 @@ void Game_Init(st_GameState *state)
 
     state->runStatistics = {0};
     state->runtime.dt = 0.0f;
-    Map_Init(state);
+    Floor_Init(state);
     Hero_Init(state);
+    Enemies_Init(state);
     gameUpdateSpriteAtlas();
     if (!state->options.hotReload)
     {
@@ -52,9 +54,10 @@ void Game_Init(st_GameState *state)
 void Game_Update(st_GameState *state)
 {
     state->runtime.dt = GetFrameTime();
-    Map_Update(state);
+    Floor_Update(state);
     gameUpdateInputs(state);
     Hero_Update(state);
+    Enemies_Update(state);
 
     // Update atlas periodically
     {
@@ -75,8 +78,9 @@ void Game_Render(st_GameState *state)
 {
     (void)state;
     rdBeginFrame(Color{12, 15, 20, 255});
-    Map_Render(state);
+    Floor_Render(state);
     Hero_Render(state);
+    Enemies_Render(state);
     gameRenderOptions(state);
     rdRender();
     rdEndFrame();

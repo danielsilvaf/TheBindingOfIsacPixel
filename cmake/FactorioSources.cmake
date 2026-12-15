@@ -10,10 +10,12 @@ set(FACTORIO_GAME_LIB_SOURCES
     src/support/config.cpp
     src/support/logger.cpp
     src/support/renderer.cpp
-    src/map/map.cpp
-    src/map/mapGen.cpp
+    src/floor/floor.cpp
+    src/floor/room.cpp
+    src/floor/floorGen.cpp
     src/hero/hero.cpp
-    src/map/roomDesign.cpp
+    src/floor/roomDesign.cpp
+    src/enemies/enemies.cpp
     src/support/support.cpp
 )
 

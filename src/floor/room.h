@@ -1,6 +1,6 @@
 #pragma once
 
-#include "datatypes.h"
+#include "floor/room_types.h"
 
 e_TileType Room_GetTileType(const st_Room *room, size_t index);
 void Room_SetTileType(st_Room *room, size_t index, e_TileType value);

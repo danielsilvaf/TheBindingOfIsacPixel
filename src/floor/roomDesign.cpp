@@ -3,17 +3,18 @@
 #include <cstddef>
 #include <iterator>
 #include <random>
+#include "support/random.h"
 
 template <std::size_t N>
 static void selectRoomDesign(
     e_RoomType type, std::vector<st_Objects> &objects,
-    const st_Objects (&designs)[N][MAX_OBJECTS_PER_ROOM])
+    const st_Objects (&designs)[N][MAX_OBJECTS_PER_ROOM], std::mt19937 &random)
 {
     int selected = 0;
 
     // if (type == ROOM_NORMAL)
     {
-        selected = GetRandomValue(0, static_cast<int>(N) - 1);
+        selected = RandomIntInclusive(random, 0, static_cast<int>(N) - 1);
     }
 
     const auto &design = designs[selected];
@@ -31,319 +32,320 @@ static void selectRoomDesign(
     }
 }
 
-static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects);
-static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects);
+static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
+static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random);
 
-std::vector<st_Objects> GetRoomDesign(e_RoomLayout layout, e_RoomType type)
+std::vector<st_Objects> GetRoomDesign(
+    e_RoomLayout layout, e_RoomType type, std::mt19937 &random)
 {
     std::vector<st_Objects> objects;
     switch (layout)
     {
     case ROOM_LAYOUT_NSEW:
-        roomDesignNSEW(type, objects);
+        roomDesignNSEW(type, objects, random);
         break;
     case ROOM_LAYOUT_NSE:
-        roomDesignNSE(type, objects);
+        roomDesignNSE(type, objects, random);
         break;
     case ROOM_LAYOUT_NSW:
-        roomDesignNSW(type, objects);
+        roomDesignNSW(type, objects, random);
         break;
     case ROOM_LAYOUT_NEW:
-        roomDesignNEW(type, objects);
+        roomDesignNEW(type, objects, random);
         break;
     case ROOM_LAYOUT_SEW:
-        roomDesignSEW(type, objects);
+        roomDesignSEW(type, objects, random);
         break;
     case ROOM_LAYOUT_NS:
-        roomDesignNS(type, objects);
+        roomDesignNS(type, objects, random);
         break;
     case ROOM_LAYOUT_NE:
-        roomDesignNE(type, objects);
+        roomDesignNE(type, objects, random);
         break;
     case ROOM_LAYOUT_NW:
-        roomDesignNW(type, objects);
+        roomDesignNW(type, objects, random);
         break;
     case ROOM_LAYOUT_SE:
-        roomDesignSE(type, objects);
+        roomDesignSE(type, objects, random);
         break;
     case ROOM_LAYOUT_SW:
-        roomDesignSW(type, objects);
+        roomDesignSW(type, objects, random);
         break;
     case ROOM_LAYOUT_EW:
-        roomDesignEW(type, objects);
+        roomDesignEW(type, objects, random);
         break;
     case ROOM_LAYOUT_N:
-        roomDesignN(type, objects);
+        roomDesignN(type, objects, random);
         break;
     case ROOM_LAYOUT_S:
-        roomDesignS(type, objects);
+        roomDesignS(type, objects, random);
         break;
     case ROOM_LAYOUT_E:
-        roomDesignE(type, objects);
+        roomDesignE(type, objects, random);
         break;
     case ROOM_LAYOUT_W:
-        roomDesignW(type, objects);
+        roomDesignW(type, objects, random);
         break;
     }
     return objects;
 }
 
-static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNSEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {
         {// Option 0: empty interior
-         {{0, 0, 8, 0}, OBJECT_WALL},
-         {{10, 0, 18, 0}, OBJECT_WALL},
-         {{0, 0, 0, 6}, OBJECT_WALL},
-         {{0, 8, 0, 14}, OBJECT_WALL},
-         {{0, 14, 8, 14}, OBJECT_WALL},
-         {{10, 14, 18, 14}, OBJECT_WALL},
-         {{18, 0, 18, 6}, OBJECT_WALL},
-         {{18, 8, 18, 14}, OBJECT_WALL}},
+         {{0, 0, 9, 1}, OBJECT_WALL},
+         {{10, 0, 9, 1}, OBJECT_WALL},
+         {{0, 0, 1, 7}, OBJECT_WALL},
+         {{0, 8, 1, 7}, OBJECT_WALL},
+         {{0, 14, 9, 1}, OBJECT_WALL},
+         {{10, 14, 9, 1}, OBJECT_WALL},
+         {{18, 0, 1, 7}, OBJECT_WALL},
+         {{18, 8, 1, 7}, OBJECT_WALL}},
         {// Option 1: same doors, with a internal walls
-         {{0, 0, 8, 0}, OBJECT_WALL},
-         {{10, 0, 18, 0}, OBJECT_WALL},
-         {{0, 0, 0, 6}, OBJECT_WALL},
-         {{0, 8, 0, 14}, OBJECT_WALL},
-         {{0, 14, 8, 14}, OBJECT_WALL},
-         {{10, 14, 18, 14}, OBJECT_WALL},
-         {{18, 0, 18, 6}, OBJECT_WALL},
-         {{18, 8, 18, 14}, OBJECT_WALL},
-         {{3, 4, 7, 4}, OBJECT_WALL},
-         {{7, 3, 7, 4}, OBJECT_WALL},
-         {{4, 3, 4, 5}, OBJECT_WALL},
-         {{6, 5, 6, 5}, OBJECT_WALL},
-         {{13, 10, 13, 10}, OBJECT_WALL}},
+         {{0, 0, 9, 1}, OBJECT_WALL},
+         {{10, 0, 9, 1}, OBJECT_WALL},
+         {{0, 0, 1, 7}, OBJECT_WALL},
+         {{0, 8, 1, 7}, OBJECT_WALL},
+         {{0, 14, 9, 1}, OBJECT_WALL},
+         {{10, 14, 9, 1}, OBJECT_WALL},
+         {{18, 0, 1, 7}, OBJECT_WALL},
+         {{18, 8, 1, 7}, OBJECT_WALL},
+         {{3, 4, 5, 1}, OBJECT_WALL},
+         {{7, 3, 1, 2}, OBJECT_WALL},
+         {{4, 3, 1, 3}, OBJECT_WALL},
+         {{6, 5, 1, 1}, OBJECT_WALL},
+         {{13, 10, 1, 1}, OBJECT_WALL}},
         {// Option 2: same doors, with a internal rocks
-         {{0, 0, 8, 0}, OBJECT_WALL},
-         {{10, 0, 18, 0}, OBJECT_WALL},
-         {{0, 0, 0, 6}, OBJECT_WALL},
-         {{0, 8, 0, 14}, OBJECT_WALL},
-         {{0, 14, 8, 14}, OBJECT_WALL},
-         {{10, 14, 18, 14}, OBJECT_WALL},
-         {{18, 0, 18, 6}, OBJECT_WALL},
-         {{18, 8, 18, 14}, OBJECT_WALL},
-         {{4, 4, 4, 4}, OBJECT_ROCK},
-         {{13, 8, 13, 8}, OBJECT_ROCK}},
+         {{0, 0, 9, 1}, OBJECT_WALL},
+         {{10, 0, 9, 1}, OBJECT_WALL},
+         {{0, 0, 1, 7}, OBJECT_WALL},
+         {{0, 8, 1, 7}, OBJECT_WALL},
+         {{0, 14, 9, 1}, OBJECT_WALL},
+         {{10, 14, 9, 1}, OBJECT_WALL},
+         {{18, 0, 1, 7}, OBJECT_WALL},
+         {{18, 8, 1, 7}, OBJECT_WALL},
+         {{4, 4, 1, 1}, OBJECT_ROCK},
+         {{13, 8, 1, 1}, OBJECT_ROCK}},
         {// Option 3: same doors, with water
-         {{0, 0, 8, 0}, OBJECT_WALL},
-         {{10, 0, 18, 0}, OBJECT_WALL},
-         {{0, 0, 0, 6}, OBJECT_WALL},
-         {{0, 8, 0, 14}, OBJECT_WALL},
-         {{0, 14, 8, 14}, OBJECT_WALL},
-         {{10, 14, 18, 14}, OBJECT_WALL},
-         {{18, 0, 18, 6}, OBJECT_WALL},
-         {{18, 8, 18, 14}, OBJECT_WALL},
-         {{10, 1, 17, 6}, OBJECT_WATER}}};
+         {{0, 0, 9, 1}, OBJECT_WALL},
+         {{10, 0, 9, 1}, OBJECT_WALL},
+         {{0, 0, 1, 7}, OBJECT_WALL},
+         {{0, 8, 1, 7}, OBJECT_WALL},
+         {{0, 14, 9, 1}, OBJECT_WALL},
+         {{10, 14, 9, 1}, OBJECT_WALL},
+         {{18, 0, 1, 7}, OBJECT_WALL},
+         {{18, 8, 1, 7}, OBJECT_WALL},
+         {{10, 1, 8, 6}, OBJECT_WATER}}};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNSE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNSW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignSEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNS(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignNW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignSE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignSW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignEW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignN(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 8, 0}, OBJECT_WALL},
-        {{10, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 9, 1}, OBJECT_WALL},
+        {{10, 0, 9, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignS(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 8, 14}, OBJECT_WALL},
-        {{10, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 9, 1}, OBJECT_WALL},
+        {{10, 14, 9, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignE(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 6}, OBJECT_WALL},
-        {{18, 8, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 15}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 7}, OBJECT_WALL},
+        {{18, 8, 1, 7}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }
 
-static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects)
+static void roomDesignW(e_RoomType type, std::vector<st_Objects> &objects, std::mt19937 &random)
 {
     static const st_Objects designs[][MAX_OBJECTS_PER_ROOM] = {{
-        {{0, 0, 18, 0}, OBJECT_WALL},
-        {{0, 0, 0, 6}, OBJECT_WALL},
-        {{0, 8, 0, 14}, OBJECT_WALL},
-        {{0, 14, 18, 14}, OBJECT_WALL},
-        {{18, 0, 18, 14}, OBJECT_WALL},
+        {{0, 0, 19, 1}, OBJECT_WALL},
+        {{0, 0, 1, 7}, OBJECT_WALL},
+        {{0, 8, 1, 7}, OBJECT_WALL},
+        {{0, 14, 19, 1}, OBJECT_WALL},
+        {{18, 0, 1, 15}, OBJECT_WALL},
     }};
 
-    selectRoomDesign(type, objects, designs);
+    selectRoomDesign(type, objects, designs, random);
 }

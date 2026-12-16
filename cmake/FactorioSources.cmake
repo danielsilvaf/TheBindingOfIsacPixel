@@ -3,6 +3,7 @@ include_guard(GLOBAL)
 set(FACTORIO_HOST_SOURCES
     src/main.cpp
     src/support/logger.cpp
+    src/support/profiler.cpp
 )
 
 set(FACTORIO_GAME_LIB_SOURCES

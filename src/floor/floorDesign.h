@@ -1,7 +1,7 @@
-#include "datatypes.h"
+#include "floor/floor_types.h"
 #include "roomDesign.h"
 
-const st_FloorGenTunning FLOOR_1_TUNNING = {.density = 35,
+const st_FloorGenTuning FLOOR_1_TUNING = {.density = 35,
                                         .maxAttempts = 100,
                                         .minGeneratedRooms = 5,
                                         .maxGeneratedRooms = 20,
@@ -9,7 +9,7 @@ const st_FloorGenTunning FLOOR_1_TUNNING = {.density = 35,
                                         .specialDoubleRoomChance = 0.3f,
                                         .blacksmithRoomChance = 0.1f};
 
-const st_FloorGenTunning FLOOR_2_TUNNING = {.density = 35,
+const st_FloorGenTuning FLOOR_2_TUNING = {.density = 35,
                                         .maxAttempts = 100,
                                         .minGeneratedRooms = 20,
                                         .maxGeneratedRooms = 30,
@@ -17,7 +17,7 @@ const st_FloorGenTunning FLOOR_2_TUNNING = {.density = 35,
                                         .specialDoubleRoomChance = 0.3f,
                                         .blacksmithRoomChance = 0.2f};
 
-const st_FloorGenTunning FLOOR_3_TUNNING = {.density = 50,
+const st_FloorGenTuning FLOOR_3_TUNING = {.density = 50,
                                         .maxAttempts = 100,
                                         .minGeneratedRooms = 20,
                                         .maxGeneratedRooms = 40,

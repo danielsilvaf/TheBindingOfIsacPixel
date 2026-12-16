@@ -1,7 +1,7 @@
 #pragma once
 
 #include "raylib.h"
-#include "support/datatypes.h"
+#include "support/render_types.h"
 
 static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
     [SPRITE_NONE] =

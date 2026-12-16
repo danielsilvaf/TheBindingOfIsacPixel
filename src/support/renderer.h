@@ -3,6 +3,7 @@
 
 #include "raylib.h"
 #include "sprites.h"
+#include "support/render_types.h"
 #include <stdbool.h>
 
 #define RENDERER_MAX_LINES 8192

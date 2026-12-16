@@ -1,11 +1,13 @@
 #pragma once
 
-#include "datatypes.h"
+#include "enemies/enemy_types.h"
+#include "game/game_state.h"
+#include <random>
 
 void Enemies_Init(st_GameState *state);
 void Enemies_Update(st_GameState *state);
 void Enemies_Render(st_GameState *state);
-void Enemies_GenerateEnemies2Floor(st_GameState *state);
+void Enemies_GenerateEnemies2Floor(st_GameState *state, std::mt19937 &random);
 
 void Enemies_AddEnemy(st_GameState *state, st_Enemy enemie, int roomIndex);
 int Enemies_GetEnemiesCount(st_GameState *state);

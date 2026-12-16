@@ -4,6 +4,7 @@
 #include "floorGen.h"
 #include "logger.h"
 #include "renderer.h"
+#include "room.h"
 #include "roomDesign.h"
 #include <cstdlib>
 #include <random>
@@ -54,21 +55,22 @@ size_t Floor_GetAllocatedSize(const st_FloorDefinition *floor)
 
 void Floor_Init(st_GameState *state)
 {
-    if (!state->options.hotReload)
+    const unsigned int seed = std::random_device{}();
+    std::mt19937 random(seed);
+    state->saveData.runSeed = seed;
+    state->saveData.floor.level = FLOOR_L2;
+    if (!FloorGen_Generate(state, random, FLOOR_3_TUNING))
     {
-        if (!FloorGen_Generate(state, std::random_device{}(), FLOOR_3_TUNNING))
-        {
-            SM_ERROR("Could not generate a map within the requested room count");
-            std::abort();
-        }
-
-        state->hero.posInFloor = {static_cast<float>(MAX_ROOMS_X / 2), static_cast<float>(MAX_ROOMS_Y / 2)};
-        // TODO: just for testing
-        state->floor.level = FLOOR_L2;
-        Enemies_GenerateEnemies2Floor(state);
-        Log_Message("Map rooms: %zu", state->floor.rooms.size());
-        Log_Message("Map allocated size: %zu bytes", Floor_GetAllocatedSize(&state->floor));
+        SM_ERROR("Could not generate a map within the requested room count");
+        std::abort();
     }
+
+    state->saveData.hero.posInFloor = {
+        static_cast<float>(MAX_ROOMS_X / 2), static_cast<float>(MAX_ROOMS_Y / 2)};
+    state->saveData.hero.centerPosInRoom = {ROOM_SIZE_X / 2.0f, ROOM_SIZE_Y / 2.0f};
+    Enemies_GenerateEnemies2Floor(state, random);
+    Log_Message("Map rooms: %zu", state->saveData.floor.rooms.size());
+    Log_Message("Map allocated size: %zu bytes", Floor_GetAllocatedSize(&state->saveData.floor));
 }
 
 void Floor_Update(st_GameState *state) {}
@@ -116,7 +118,7 @@ void Floor_Render(st_GameState *state)
         // Render the player at their current position in the room
         // rdAddRect(LAYER_BACKGROUND, {0, 0, ROOM_SIZE_X, ROOM_SIZE_Y}, {.color = DARKGRAY, .filled
         // = true}); rdAddSprite(LAYER_BACKGROUND, SPRITE_MAP_1, {0, 0});
-        const st_Room *room = Floor_GetRoom(&state->floor, state->hero.posInFloor);
+        const st_Room *room = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
         for (int x = 0; x < MAX_TILES_X; ++x)
         {
             for (int y = 0; y < MAX_TILES_Y; ++y)
@@ -129,7 +131,7 @@ void Floor_Render(st_GameState *state)
                 if (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E)
                 {
 
-                    Vector2 testingPosition = state->hero.posInFloor;
+                    Vector2 testingPosition = state->saveData.hero.posInFloor;
                     if (y == 0)
                     {
                         testingPosition.y -= 1;
@@ -147,7 +149,7 @@ void Floor_Render(st_GameState *state)
                         testingPosition.x += 1;
                     }
 
-                    const st_Room *target = Floor_GetRoom(&state->floor, testingPosition);
+                    const st_Room *target = Floor_GetRoom(&state->saveData.floor, testingPosition);
                     if (target && target->blocked)
                     {
                         switch (spriteID)
@@ -173,13 +175,13 @@ void Floor_Render(st_GameState *state)
     }
 
     // Draw doors to other rooms
-    if (state->options.debugEnabled)
+    if (state->runtime.debugEnabled)
     {
         Color doorColor = BROWN;
 
         if (Floor_CanMove(state, DIR_UP))
         {
-            if (Floor_GetRoom(&state->floor, {state->hero.posInFloor.x, state->hero.posInFloor.y - 1})->blocked)
+            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x, state->saveData.hero.posInFloor.y - 1})->blocked)
             {
                 doorColor = PURPLE;
             }
@@ -187,7 +189,7 @@ void Floor_Render(st_GameState *state)
         }
         if (Floor_CanMove(state, DIR_DOWN))
         {
-            if (Floor_GetRoom(&state->floor, {state->hero.posInFloor.x, state->hero.posInFloor.y + 1})->blocked)
+            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x, state->saveData.hero.posInFloor.y + 1})->blocked)
             {
                 doorColor = PURPLE;
             }
@@ -195,7 +197,7 @@ void Floor_Render(st_GameState *state)
         }
         if (Floor_CanMove(state, DIR_LEFT))
         {
-            if (Floor_GetRoom(&state->floor, {state->hero.posInFloor.x - 1, state->hero.posInFloor.y})->blocked)
+            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x - 1, state->saveData.hero.posInFloor.y})->blocked)
             {
                 doorColor = PURPLE;
             }
@@ -203,7 +205,7 @@ void Floor_Render(st_GameState *state)
         }
         if (Floor_CanMove(state, DIR_RIGHT))
         {
-            if (Floor_GetRoom(&state->floor, {state->hero.posInFloor.x + 1, state->hero.posInFloor.y})->blocked)
+            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x + 1, state->saveData.hero.posInFloor.y})->blocked)
             {
                 doorColor = PURPLE;
             }
@@ -213,28 +215,28 @@ void Floor_Render(st_GameState *state)
 
     // Draw objects around the room
     /*{
-        const st_Room *room = Floor_GetRoom(&state->floor, state->hero.posInFloor);
+        const st_Room *room = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
         for (const st_Objects &object : room->objects) {
             if (object.type == OBJECT_WALL) {
                 Rectangle r = {
-                    object.cb.x1 * TILE_SIZE,
-                    object.cb.y1 * TILE_SIZE,
-                    (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE,
-                    (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                    object.tileBounds.x * TILE_SIZE,
+                    object.tileBounds.y * TILE_SIZE,
+                    object.tileBounds.width * TILE_SIZE,
+                    object.tileBounds.height * TILE_SIZE};
                 // rdAddRect(LAYER_OBJECTS, r, {.color = {255, 0, 0, 95}, .filled = true});
             } else if (object.type == OBJECT_ROCK) {
                 Rectangle r = {
-                    object.cb.x1 * TILE_SIZE,
-                    object.cb.y1 * TILE_SIZE,
-                    (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE,
-                    (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                    object.tileBounds.x * TILE_SIZE,
+                    object.tileBounds.y * TILE_SIZE,
+                    object.tileBounds.width * TILE_SIZE,
+                    object.tileBounds.height * TILE_SIZE};
                 // rdAddRect(LAYER_OBJECTS, r, {.color = {128, 128, 128, 95}, .filled = true});
             } else if (object.type == OBJECT_WATER) {
                 Rectangle r = {
-                    object.cb.x1 * TILE_SIZE,
-                    object.cb.y1 * TILE_SIZE,
-                    (object.cb.x2 - object.cb.x1 + 1) * TILE_SIZE,
-                    (object.cb.y2 - object.cb.y1 + 1) * TILE_SIZE};
+                    object.tileBounds.x * TILE_SIZE,
+                    object.tileBounds.y * TILE_SIZE,
+                    object.tileBounds.width * TILE_SIZE,
+                    object.tileBounds.height * TILE_SIZE};
                 rdAddRect(LAYER_OBJECTS, r, {.color = {0, 0, 255, 95}, .filled = true});
             }
         }
@@ -242,9 +244,9 @@ void Floor_Render(st_GameState *state)
 
     // Draw tile info in debug mode
     {
-        if (state->options.debugEnabled)
+        if (state->runtime.debugEnabled)
         {
-            const st_Room *room = Floor_GetRoom(&state->floor, state->hero.posInFloor);
+            const st_Room *room = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
             for (int x = 0; x < MAX_TILES_X; ++x)
             {
                 for (int y = 0; y < MAX_TILES_Y; ++y)
@@ -416,7 +418,7 @@ void Floor_Render(st_GameState *state)
 
     // Draw grid
     {
-        if (state->options.debugEnabled)
+        if (state->runtime.debugEnabled)
         {
             for (int x = 0; x <= ROOM_SIZE_X; x += TILE_SIZE)
             {
@@ -432,7 +434,7 @@ void Floor_Render(st_GameState *state)
 
 bool Floor_CanMove(st_GameState *state, e_Direction direction)
 {
-    Vector2 target = state->hero.posInFloor;
+    Vector2 target = state->saveData.hero.posInFloor;
     switch (direction)
     {
     case DIR_UP:
@@ -450,24 +452,24 @@ bool Floor_CanMove(st_GameState *state, e_Direction direction)
     default:
         return false;
     }
-    const st_Room *room = Floor_GetRoom(&state->floor, target);
+    const st_Room *room = Floor_GetRoom(&state->saveData.floor, target);
     return room && room->type != ROOM_EMPTY;
 }
 
 static void minimapRender(st_GameState *state)
 {
     // Render the minimap here
-    static const int availableSize = state->runtime.config.video.screenWidth - ROOM_SIZE_X;
+    static const int availableSize = state->config.video.screenWidth - ROOM_SIZE_X;
     static const int tileSize = availableSize / MAX_ROOMS_X;
     static const int playerSize = tileSize / 4;
     static const Vector2 offset = {ROOM_SIZE_X, 0};
     // Loop through each room in the level
     {
-        for (int y = 0; y < state->floor.floorSize.y; ++y)
+        for (int y = 0; y < state->saveData.floor.floorSize.y; ++y)
         {
-            for (int x = 0; x < state->floor.floorSize.x; ++x)
+            for (int x = 0; x < state->saveData.floor.floorSize.x; ++x)
             {
-                st_Room *room = Floor_GetRoom(&state->floor, (Vector2){x, y});
+                st_Room *room = Floor_GetRoom(&state->saveData.floor, (Vector2){x, y});
                 if (room && room->type != ROOM_EMPTY)
                 {
                     Color color = GRAY;
@@ -489,7 +491,7 @@ static void minimapRender(st_GameState *state)
                         break;
                     }
                     bool visited = room->visited;
-                    if (state->options.debugEnabled)
+                    if (state->runtime.debugEnabled)
                     {
                         rdAddRect(LAYER_UI, {offset.x + x * tileSize + 1, offset.y + y * tileSize + 1, tileSize - 2, tileSize - 2}, {.color = color, .filled = visited});
                     }
@@ -507,7 +509,7 @@ static void minimapRender(st_GameState *state)
                             const Vector2 neighbours[] = {{(float)(x + 1), (float)y}, {(float)(x - 1), (float)y}, {(float)x, (float)(y + 1)}, {(float)x, (float)(y - 1)}};
                             for (Vector2 position : neighbours)
                             {
-                                const st_Room *neighbour = Floor_GetRoom(&state->floor, position);
+                                const st_Room *neighbour = Floor_GetRoom(&state->saveData.floor, position);
                                 if (neighbour && neighbour->visited)
                                 {
                                     canBeenSeen = true;
@@ -532,15 +534,15 @@ static void minimapRender(st_GameState *state)
 
     // Draw external boarder of minimap
     {
-        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->floor.floorSize.x * tileSize, offset.y}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->floor.floorSize.x * tileSize, offset.y}, {offset.x + state->floor.floorSize.x * tileSize, offset.y + state->floor.floorSize.y * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x + state->floor.floorSize.x * tileSize, offset.y + state->floor.floorSize.y * tileSize}, {offset.x, offset.y + state->floor.floorSize.y * tileSize}, {.color = YELLOW});
-        rdAddLine(LAYER_UI, {offset.x, offset.y + state->floor.floorSize.y * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y}, {offset.x + state->saveData.floor.floorSize.x * tileSize, offset.y}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->saveData.floor.floorSize.x * tileSize, offset.y}, {offset.x + state->saveData.floor.floorSize.x * tileSize, offset.y + state->saveData.floor.floorSize.y * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x + state->saveData.floor.floorSize.x * tileSize, offset.y + state->saveData.floor.floorSize.y * tileSize}, {offset.x, offset.y + state->saveData.floor.floorSize.y * tileSize}, {.color = YELLOW});
+        rdAddLine(LAYER_UI, {offset.x, offset.y + state->saveData.floor.floorSize.y * tileSize}, {offset.x, offset.y}, {.color = YELLOW});
     }
 
     // Render the player's position on the minimap
     {
-        rdAddCircle(LAYER_UI, {offset.x + state->hero.posInFloor.x * tileSize + tileSize / 2, offset.y + state->hero.posInFloor.y * tileSize + tileSize / 2}, playerSize, {.color = BLUE, .filled = true});
+        rdAddCircle(LAYER_UI, {offset.x + state->saveData.hero.posInFloor.x * tileSize + tileSize / 2, offset.y + state->saveData.hero.posInFloor.y * tileSize + tileSize / 2}, playerSize, {.color = BLUE, .filled = true});
     }
 }
 
@@ -650,14 +652,14 @@ static SpriteID Floor_GetSpriteForTile(e_TileType tileType)
 int Floor_GetCurrentRoomIndex(st_GameState *state)
 {
     // Convert y and x coordinates of the hero's position in the floor to a single room index
-    int roomCount = state->floor.rooms.size();
+    int roomCount = state->saveData.floor.rooms.size();
     for (int i = 0; i < roomCount; i++)
     {
-        st_Room *room = Floor_GetRoom(&state->floor, i);
+        st_Room *room = Floor_GetRoom(&state->saveData.floor, i);
         if (room)
         {
             Vector2 pos = room->gridPosition;
-            if (pos.x == state->hero.posInFloor.x && pos.y == state->hero.posInFloor.y)
+            if (pos.x == state->saveData.hero.posInFloor.x && pos.y == state->saveData.hero.posInFloor.y)
             {
                 return i;
             }

@@ -1,6 +1,6 @@
 #pragma once
 #include "raylib.h"
-#include "support/datatypes.h"
+#include "enemies/enemy_types.h"
 
 static const st_EnemyFloorDef ENEMY_FLOOR_DEF_LIST[FLOOR_COUNT] = {
     [FLOOR_NONE] =

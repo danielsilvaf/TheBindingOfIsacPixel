@@ -1,6 +1,7 @@
 #pragma once
 
-#include "datatypes.h"
+#include "game/game_state.h"
+#include <random>
 
-// Generates room types and their matching door layouts. Leaves level unchanged on failure.
-bool FloorGen_Generate(st_GameState *state, unsigned int seed, const st_FloorGenTunning tunning);
+bool FloorGen_Generate(
+    st_GameState *state, std::mt19937 &random, const st_FloorGenTuning tuning);

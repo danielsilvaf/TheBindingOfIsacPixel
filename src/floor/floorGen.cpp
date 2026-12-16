@@ -1,8 +1,10 @@
 #include "floorGen.h"
+#include "room.h"
 #include "enemies.h"
 #include "floor.h"
 #include "logger.h"
 #include "roomDesign.h"
+#include "support/random.h"
 #include <array>
 #include <queue>
 #include <random>
@@ -51,14 +53,14 @@ struct st_FloorGenerator
     std::array<e_RoomType, MAX_ROOMS> rooms{};
     std::array<int, MAX_ROOMS> distances{};
     std::queue<Vector2> pending;
-    std::mt19937 random;
     int roomCount = 0;
     int greatestDistance = 0;
     std::vector<Vector2> farthestRooms;
-    st_FloorGenTunning tunning;
-};
+    st_FloorGenTuning tuning{};
+    std::mt19937 &random;
 
-st_FloorGenerator floorGen;
+    explicit st_FloorGenerator(std::mt19937 &randomSource) : random(randomSource) {}
+};
 
 bool isInsideLimits(Vector2 room)
 {
@@ -88,7 +90,7 @@ int indexOf(Vector2 room) { return room.y * MAX_ROOMS_X + room.x; }
 
 Vector2 neighbour(Vector2 room, Vector2 direction) { return {room.x + direction.x, room.y + direction.y}; }
 
-bool isEmptyCell(Vector2 room)
+bool isEmptyCell(const st_FloorGenerator &generator, Vector2 room)
 {
     // RULE ROOM_ALL: New rooms must be inside the grid.
     if (!isInsideLimits(room))
@@ -97,7 +99,7 @@ bool isEmptyCell(Vector2 room)
     }
 
     // RULE ROOM_ALL: New rooms must use an empty cell.
-    if (floorGen.rooms[indexOf(room)] != ROOM_EMPTY)
+    if (generator.rooms[indexOf(room)] != ROOM_EMPTY)
     {
         return false;
     }
@@ -105,9 +107,12 @@ bool isEmptyCell(Vector2 room)
     return true;
 }
 
-int randomBelow(int limit) { return std::uniform_int_distribution<int>(0, limit - 1)(floorGen.random); }
+int randomBelow(st_FloorGenerator &generator, int limit)
+{
+    return RandomIntInclusive(generator.random, 0, limit - 1);
+}
 
-int neighbourCount(Vector2 room)
+int neighbourCount(const st_FloorGenerator &generator, Vector2 room)
 {
     int count = 0;
 
@@ -119,7 +124,7 @@ int neighbourCount(Vector2 room)
         {
             continue;
         }
-        if (floorGen.rooms[indexOf(next)] == ROOM_EMPTY)
+        if (generator.rooms[indexOf(next)] == ROOM_EMPTY)
         {
             continue;
         }
@@ -130,7 +135,7 @@ int neighbourCount(Vector2 room)
     return count;
 }
 
-bool hasNeighbourOfType(Vector2 room, e_RoomType type)
+bool hasNeighbourOfType(const st_FloorGenerator &generator, Vector2 room, e_RoomType type)
 {
     for (Vector2 direction : directions)
     {
@@ -140,7 +145,7 @@ bool hasNeighbourOfType(Vector2 room, e_RoomType type)
         {
             continue;
         }
-        if (floorGen.rooms[indexOf(next)] == type)
+        if (generator.rooms[indexOf(next)] == type)
         {
             return true;
         }
@@ -149,21 +154,21 @@ bool hasNeighbourOfType(Vector2 room, e_RoomType type)
     return false;
 }
 
-void resetAttempt()
+void resetAttempt(st_FloorGenerator &generator)
 {
-    floorGen.rooms.fill(ROOM_EMPTY);
-    floorGen.distances.fill(0);
-    floorGen.pending = std::queue<Vector2>{};
-    floorGen.roomCount = 0;
-    floorGen.greatestDistance = 0;
-    floorGen.farthestRooms.clear();
+    generator.rooms.fill(ROOM_EMPTY);
+    generator.distances.fill(0);
+    generator.pending = std::queue<Vector2>{};
+    generator.roomCount = 0;
+    generator.greatestDistance = 0;
+    generator.farthestRooms.clear();
 }
 
-void addRoom(Vector2 room, e_RoomType type, int distance)
+void addRoom(st_FloorGenerator &generator, Vector2 room, e_RoomType type, int distance)
 {
-    floorGen.rooms[indexOf(room)] = type;
-    floorGen.distances[indexOf(room)] = distance;
-    ++floorGen.roomCount;
+    generator.rooms[indexOf(room)] = type;
+    generator.distances[indexOf(room)] = distance;
+    ++generator.roomCount;
 
     if (type != ROOM_NORMAL)
     {
@@ -171,106 +176,106 @@ void addRoom(Vector2 room, e_RoomType type, int distance)
     }
 
     // RULE ROOM_END: Track all normal rooms at the greatest distance.
-    if (distance > floorGen.greatestDistance)
+    if (distance > generator.greatestDistance)
     {
-        floorGen.greatestDistance = distance;
-        floorGen.farthestRooms.clear();
+        generator.greatestDistance = distance;
+        generator.farthestRooms.clear();
     }
 
-    if (distance == floorGen.greatestDistance)
+    if (distance == generator.greatestDistance)
     {
-        floorGen.farthestRooms.push_back(room);
+        generator.farthestRooms.push_back(room);
     }
 }
 
-void generateMap()
+void generateMap(st_FloorGenerator &generator)
 {
     const Vector2 start = {MAX_ROOMS_X / 2, MAX_ROOMS_Y / 2};
 
     // RULE ROOM_START: Place the start room at the center.
-    addRoom(start, ROOM_START, 0);
-    floorGen.pending.push(start);
+    addRoom(generator, start, ROOM_START, 0);
+    generator.pending.push(start);
 
     // RULE ROOM_NORMAL: Start with n branches adjacent to the start.
     for (Vector2 direction : directions)
     {
         Vector2 branch = {start.x + direction.x, start.y + direction.y};
-        if (randomBelow(100) >= 33)
+        if (randomBelow(generator, 100) >= 33)
         {
-            addRoom(branch, ROOM_NORMAL, 1);
-            floorGen.pending.push(branch);
+            addRoom(generator, branch, ROOM_NORMAL, 1);
+            generator.pending.push(branch);
         }
     }
 
     // RULE ROOM_NORMAL: Reserve slots for the end and special rooms.
-    while (!floorGen.pending.empty())
+    while (!generator.pending.empty())
     {
         // RULE ROOM_NORMAL: Stop when the generation limit is reached.
-        if (floorGen.roomCount >= floorGen.tunning.maxGeneratedRooms)
+        if (generator.roomCount >= generator.tuning.maxGeneratedRooms)
         {
             break;
         }
 
-        Vector2 room = floorGen.pending.front();
-        floorGen.pending.pop();
+        Vector2 room = generator.pending.front();
+        generator.pending.pop();
 
         for (Vector2 direction : directions)
         {
             // RULE ROOM_NORMAL: Stop when the generation limit is reached.
-            if (floorGen.roomCount >= floorGen.tunning.maxGeneratedRooms)
+            if (generator.roomCount >= generator.tuning.maxGeneratedRooms)
             {
                 break;
             }
 
             Vector2 next = neighbour(room, direction);
 
-            if (!isEmptyCell(next))
+            if (!isEmptyCell(generator, next))
             {
                 continue;
             }
 
             // RULE ROOM_NORMAL: Apply the room placement chance.
-            if (randomBelow(100) >= floorGen.tunning.density)
+            if (randomBelow(generator, 100) >= generator.tuning.density)
             {
                 continue;
             }
 
             // RULE ROOM_NORMAL: A new room must touch exactly one existing room.
-            if (neighbourCount(next) != 1)
+            if (neighbourCount(generator, next) != 1)
             {
                 continue;
             }
 
             // RULE ROOM_NORMAL: The maximum distance from the start is limited.
-            if (floorGen.distances[indexOf(room)] >= floorGen.tunning.maxDistanceFromStart)
+            if (generator.distances[indexOf(room)] >= generator.tuning.maxDistanceFromStart)
             {
                 continue;
             }
 
-            addRoom(next, ROOM_NORMAL, floorGen.distances[indexOf(room)] + 1);
-            floorGen.pending.push(next);
+            addRoom(generator, next, ROOM_NORMAL, generator.distances[indexOf(room)] + 1);
+            generator.pending.push(next);
         }
     }
 }
 
-bool placeEnd()
+bool placeEnd(st_FloorGenerator &generator)
 {
     std::vector<Vector2> candidates;
 
     // RULE ROOM_END: Attach the end to a farthest normal room.
-    for (Vector2 room : floorGen.farthestRooms)
+    for (Vector2 room : generator.farthestRooms)
     {
         for (Vector2 direction : directions)
         {
             Vector2 next = neighbour(room, direction);
 
-            if (!isEmptyCell(next))
+            if (!isEmptyCell(generator, next))
             {
                 continue;
             }
 
             // RULE ROOM_END: The end must touch exactly one room.
-            if (neighbourCount(next) != 1)
+            if (neighbourCount(generator, next) != 1)
             {
                 continue;
             }
@@ -284,12 +289,12 @@ bool placeEnd()
         return false;
     }
 
-    Vector2 end = candidates[randomBelow(static_cast<int>(candidates.size()))];
-    addRoom(end, ROOM_END, floorGen.greatestDistance + 1);
+    Vector2 end = candidates[randomBelow(generator, static_cast<int>(candidates.size()))];
+    addRoom(generator, end, ROOM_END, generator.greatestDistance + 1);
     return true;
 }
 
-bool placeSpecial()
+bool placeSpecial(st_FloorGenerator &generator)
 {
     std::vector<Vector2> candidates;
 
@@ -299,25 +304,28 @@ bool placeSpecial()
         {
             Vector2 room = {x, y};
 
-            if (!isEmptyCell(room))
+            if (!isEmptyCell(generator, room))
             {
                 continue;
             }
 
             // RULE ROOM_SPECIAL: Touch at least one room; multiple are allowed.
-            if (neighbourCount(room) == 0)
+            if (neighbourCount(generator, room) == 0)
             {
                 continue;
             }
 
             // RULE ROOM_SPECIAL: Touch no more than 3 rooms.
-            if (neighbourCount(room) > 3)
+            if (neighbourCount(generator, room) > 3)
             {
                 continue;
             }
 
             // RULE ROOM_SPECIAL: Must not touch an end room or blacksmith room.
-            if (hasNeighbourOfType(room, ROOM_END) || hasNeighbourOfType(room, ROOM_BLACKSMITH) || hasNeighbourOfType(room, ROOM_SPECIAL) || hasNeighbourOfType(room, ROOM_START))
+            if (hasNeighbourOfType(generator, room, ROOM_END) ||
+                hasNeighbourOfType(generator, room, ROOM_BLACKSMITH) ||
+                hasNeighbourOfType(generator, room, ROOM_SPECIAL) ||
+                hasNeighbourOfType(generator, room, ROOM_START))
             {
                 continue;
             }
@@ -332,15 +340,16 @@ bool placeSpecial()
     }
 
     // RULE ROOM_SPECIAL: Preserve existing routes by adding a new room.
-    Vector2 special = candidates[randomBelow(static_cast<int>(candidates.size()))];
-    addRoom(special, ROOM_SPECIAL, 0);
+    Vector2 special = candidates[randomBelow(generator, static_cast<int>(candidates.size()))];
+    addRoom(generator, special, ROOM_SPECIAL, 0);
     return true;
 }
 
-bool placeBlacksmith()
+bool placeBlacksmith(st_FloorGenerator &generator)
 {
     // RULE ROOM_BLACKSMITH: Random chance to place the blacksmith room. Not mandatory in the level.
-    if (randomBelow(100) >= static_cast<int>(floorGen.tunning.blacksmithRoomChance * 100))
+    if (randomBelow(generator, 100) >=
+        static_cast<int>(generator.tuning.blacksmithRoomChance * 100))
     {
         return false;
     }
@@ -352,19 +361,20 @@ bool placeBlacksmith()
         {
             Vector2 room = {x, y};
 
-            if (!isEmptyCell(room))
+            if (!isEmptyCell(generator, room))
             {
                 continue;
             }
 
             // RULE ROOM_BLACKSMITH: Touch at least one room and no more than 1 room.
-            if (neighbourCount(room) != 1)
+            if (neighbourCount(generator, room) != 1)
             {
                 continue;
             }
 
             // RULE ROOM_BLACKSMITH: Must not touch a special room or end room.
-            if (hasNeighbourOfType(room, ROOM_SPECIAL) || hasNeighbourOfType(room, ROOM_END))
+            if (hasNeighbourOfType(generator, room, ROOM_SPECIAL) ||
+                hasNeighbourOfType(generator, room, ROOM_END))
             {
                 continue;
             }
@@ -379,16 +389,16 @@ bool placeBlacksmith()
     }
 
     // RULE ROOM_BLACKSMITH: Preserve existing routes by adding a new room.
-    Vector2 blackSmith = candidates[randomBelow(static_cast<int>(candidates.size()))];
-    addRoom(blackSmith, ROOM_BLACKSMITH, 0);
+    Vector2 blackSmith = candidates[randomBelow(generator, static_cast<int>(candidates.size()))];
+    addRoom(generator, blackSmith, ROOM_BLACKSMITH, 0);
     return true;
 }
 
-void writeLevel(st_GameState *state)
+void writeLevel(st_GameState *state, const st_FloorGenerator &generator)
 {
-    st_FloorDefinition *floor = &state->floor;
+    st_FloorDefinition *floor = &state->saveData.floor;
     floor->rooms.clear();
-    Floor_ReserveRooms(floor, floorGen.roomCount);
+    Floor_ReserveRooms(floor, generator.roomCount);
     floor->floorSize = {MAX_ROOMS_X, MAX_ROOMS_Y};
 
     for (int y = 0; y < MAX_ROOMS_Y; ++y)
@@ -397,7 +407,7 @@ void writeLevel(st_GameState *state)
         {
             Vector2 room = {x, y};
             int index = indexOf(room);
-            e_RoomType type = floorGen.rooms[index];
+            e_RoomType type = generator.rooms[index];
             if (type == ROOM_EMPTY)
             {
                 continue;
@@ -409,7 +419,7 @@ void writeLevel(st_GameState *state)
             {
                 Vector2 next = neighbour(room, directions[i]);
 
-                if (!isInsideLimits(next) || floorGen.rooms[indexOf(next)] == ROOM_EMPTY)
+                if (!isInsideLimits(next) || generator.rooms[indexOf(next)] == ROOM_EMPTY)
                 {
                     continue;
                 }
@@ -422,7 +432,7 @@ void writeLevel(st_GameState *state)
             newRoom.type = type;
             newRoom.blocked = type == ROOM_SPECIAL || type == ROOM_BLACKSMITH;
             newRoom.layout = layouts[mask];
-            Room_SetObjects(&newRoom, GetRoomDesign(newRoom.layout, type));
+            Room_SetObjects(&newRoom, GetRoomDesign(newRoom.layout, type, generator.random));
             Floor_AddRoom(floor, std::move(newRoom));
         }
     }
@@ -430,11 +440,14 @@ void writeLevel(st_GameState *state)
 
 bool tileIsWall(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : Floor_GetRoom(&state->floor, roomGridPosition)->objects)
+    for (st_Objects object : Floor_GetRoom(&state->saveData.floor, roomGridPosition)->objects)
     {
         if (object.type == OBJECT_WALL)
         {
-            if (tile.x >= object.cb.x1 && tile.x <= object.cb.x2 && tile.y >= object.cb.y1 && tile.y <= object.cb.y2)
+            if (tile.x >= object.tileBounds.x &&
+                tile.x < object.tileBounds.x + object.tileBounds.width &&
+                tile.y >= object.tileBounds.y &&
+                tile.y < object.tileBounds.y + object.tileBounds.height)
             {
                 return true;
             }
@@ -445,9 +458,12 @@ bool tileIsWall(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 
 bool tileIsRock(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : Floor_GetRoom(&state->floor, roomGridPosition)->objects)
+    for (st_Objects object : Floor_GetRoom(&state->saveData.floor, roomGridPosition)->objects)
     {
-        if (object.type == OBJECT_ROCK && tile.x >= object.cb.x1 && tile.x <= object.cb.x2 && tile.y >= object.cb.y1 && tile.y <= object.cb.y2)
+        if (object.type == OBJECT_ROCK && tile.x >= object.tileBounds.x &&
+            tile.x < object.tileBounds.x + object.tileBounds.width &&
+            tile.y >= object.tileBounds.y &&
+            tile.y < object.tileBounds.y + object.tileBounds.height)
         {
             return true;
         }
@@ -457,9 +473,12 @@ bool tileIsRock(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 
 bool tileIsWater(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    for (st_Objects object : Floor_GetRoom(&state->floor, roomGridPosition)->objects)
+    for (st_Objects object : Floor_GetRoom(&state->saveData.floor, roomGridPosition)->objects)
     {
-        if (object.type == OBJECT_WATER && tile.x >= object.cb.x1 && tile.x <= object.cb.x2 && tile.y >= object.cb.y1 && tile.y <= object.cb.y2)
+        if (object.type == OBJECT_WATER && tile.x >= object.tileBounds.x &&
+            tile.x < object.tileBounds.x + object.tileBounds.width &&
+            tile.y >= object.tileBounds.y &&
+            tile.y < object.tileBounds.y + object.tileBounds.height)
         {
             return true;
         }
@@ -520,7 +539,7 @@ void getWaterTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 ti
         type = TILE_WATER_CORNER_SW;
     else if (n && !s && w && !e)
         type = TILE_WATER_CORNER_SE;
-    Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile), type);
+    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), type);
 }
 
 // Exterior walls are the room border; they are always one tile thick and may have doors.
@@ -549,7 +568,7 @@ static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
     else if (x == lastX)
         type = TILE_WALL_EXT_VERTICAL_W;
 
-    Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile), type);
+    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), type);
 }
 
 // Interior walls are always one tile thick, so the shape only depends on the four wall neighbours.
@@ -575,7 +594,7 @@ static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
         TILE_WALL_INT_T_E,        // N+S+W (free E)
         TILE_WALL_INT_T_N,        // E+S+W (free N)
         TILE_WALL_INT_CROSS};     // all
-    Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile), types[mask]);
+    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), types[mask]);
 }
 
 void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
@@ -591,7 +610,7 @@ void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     }
 }
 
-void getFloorTileRules(st_GameState *state, tileMapNeighours, Vector2 roomGridPosition, Vector2 tile) { Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile), TILE_FLOOR); }
+void getFloorTileRules(st_GameState *state, tileMapNeighours, Vector2 roomGridPosition, Vector2 tile) { Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), TILE_FLOOR); }
 
 void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
@@ -604,7 +623,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     {
         if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosNorth.x && tile.y == doorPosNorth.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
+            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
                              TILE_DOOR_N); // Mark the tile as floor corner for reference
         }
     }
@@ -612,7 +631,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     {
         if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosSouth.x && tile.y == doorPosSouth.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
+            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
                              TILE_DOOR_S); // Mark the tile as floor corner for reference
         }
     }
@@ -620,7 +639,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     {
         if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosWest.x && tile.y == doorPosWest.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
+            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
                              TILE_DOOR_W); // Mark the tile as floor corner for reference
         }
     }
@@ -628,7 +647,7 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     {
         if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosEast.x && tile.y == doorPosEast.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile),
+            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
                              TILE_DOOR_E); // Mark the tile as floor corner for reference
         }
     }
@@ -636,12 +655,12 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
 
 void getRockTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    Room_SetTileType(Floor_GetRoom(&state->floor, roomGridPosition), tileIndexOf(tile), TILE_ROCK); // Mark the tile as floor corner for reference
+    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), TILE_ROCK); // Mark the tile as floor corner for reference
 }
 
 void generateTiles(st_GameState *state)
 {
-    st_FloorDefinition *floor = &state->floor;
+    st_FloorDefinition *floor = &state->saveData.floor;
     for (int y = 0; y < MAX_ROOMS_Y; ++y)
     {
         for (int x = 0; x < MAX_ROOMS_X; ++x)
@@ -683,33 +702,34 @@ void generateTiles(st_GameState *state)
     }
 }
 
-bool FloorGen_Generate(st_GameState *state, unsigned int seed, const st_FloorGenTunning tunning)
+bool FloorGen_Generate(
+    st_GameState *state, std::mt19937 &random, const st_FloorGenTuning tuning)
 {
     SM_ASSERT(MAX_ROOMS_X <= 5, "The grid must fit the starting branches");
     SM_ASSERT(MAX_ROOMS_Y <= 5, "The grid must fit the starting branches");
-    SM_ASSERT(tunning.minGeneratedRooms < 5, "At least five rooms are required");
-    SM_ASSERT(tunning.minGeneratedRooms >= tunning.maxGeneratedRooms, "Invalid room count range");
-    SM_ASSERT(tunning.maxGeneratedRooms > MAX_ROOMS + 1, "Maximum exceeds the grid capacity");
-    SM_ASSERT(tunning.maxDistanceFromStart < 2, "The distance must fit a starting branch and the end room");
+    SM_ASSERT(tuning.minGeneratedRooms < 5, "At least five rooms are required");
+    SM_ASSERT(tuning.minGeneratedRooms >= tuning.maxGeneratedRooms, "Invalid room count range");
+    SM_ASSERT(tuning.maxGeneratedRooms > MAX_ROOMS + 1, "Maximum exceeds the grid capacity");
+    SM_ASSERT(tuning.maxDistanceFromStart < 2, "The distance must fit a starting branch and the end room");
 
-    floorGen.tunning = tunning;
-    floorGen.random.seed(seed);
+    st_FloorGenerator generator(random);
+    generator.tuning = tuning;
 
-    for (int attempt = 0; attempt < floorGen.tunning.maxAttempts; ++attempt)
+    for (int attempt = 0; attempt < generator.tuning.maxAttempts; ++attempt)
     {
-        resetAttempt();
-        generateMap();
+        resetAttempt(generator);
+        generateMap(generator);
 
         // Validate the generated map according to the rules.
         {
             // RULE ROOM_NORMAL: Retry if the total is below the minimum.
-            if (floorGen.roomCount < floorGen.tunning.minGeneratedRooms)
+            if (generator.roomCount < generator.tuning.minGeneratedRooms)
             {
                 continue;
             }
 
             // RULE ROOM_NORMAL: The total must be below the exclusive maximum.
-            if (floorGen.roomCount >= floorGen.tunning.maxGeneratedRooms)
+            if (generator.roomCount >= generator.tuning.maxGeneratedRooms)
             {
                 continue;
             }
@@ -717,7 +737,7 @@ bool FloorGen_Generate(st_GameState *state, unsigned int seed, const st_FloorGen
 
         // Generate the end room and special rooms according to the rules.
         {
-            if (!placeEnd())
+            if (!placeEnd(generator))
             {
                 continue;
             }
@@ -726,14 +746,15 @@ bool FloorGen_Generate(st_GameState *state, unsigned int seed, const st_FloorGen
         // Generate special rooms according to the rules.
         {
             int specialDoubleRoomCount = 1;
-            if (randomBelow(100) < static_cast<int>(floorGen.tunning.specialDoubleRoomChance * 100))
+            if (randomBelow(generator, 100) <
+                static_cast<int>(generator.tuning.specialDoubleRoomChance * 100))
             {
                 specialDoubleRoomCount = 2;
             }
             // RULE ROOM_SPECIAL: Retry if a special room cannot be placed.
             for (int i = 0; i < specialDoubleRoomCount; ++i)
             {
-                if (!placeSpecial())
+                if (!placeSpecial(generator))
                 {
                     continue;
                 }
@@ -742,17 +763,17 @@ bool FloorGen_Generate(st_GameState *state, unsigned int seed, const st_FloorGen
 
         // Generate Blacksmith room according to the rules.
         {
-            if (!placeBlacksmith())
+            if (!placeBlacksmith(generator))
             {
                 Log_Message("Blacksmith room could not be placed.");
                 // continue;
             }
         }
-        if (floorGen.roomCount > MAX_ROOMS_PER_FLOOR)
+        if (generator.roomCount > MAX_ROOMS_PER_FLOOR)
         {
             continue;
         }
-        writeLevel(state);
+        writeLevel(state, generator);
         generateTiles(state);
         return true;
     }

@@ -4,170 +4,233 @@
 #include "hero/hero.h"
 #include "renderer.h"
 #include <cstdio>
+#include <memory>
+#include <random>
+#include <utility>
 
-static void gameUpdateSpriteAtlas(void);
-static void gameUpdateInputs(st_GameState *state);
-
-static const char *kSpriteAtlasPaths[] = {
-    "assets/MazeForgeTDSprite.png",
-    "../assets/MazeForgeTDSprite.png",
-    "../../assets/MazeForgeTDSprite.png",
+struct GameInstance
+{
+    st_GameState state{};
 };
 
-/**
- * @brief Attempts hot-reload of the sprite atlas from known asset paths.
- * @return Nothing.
- */
-static void gameUpdateSpriteAtlas(void)
+namespace
 {
-    int i;
-    for (i = 0; i < (int)(sizeof(kSpriteAtlasPaths) / sizeof(kSpriteAtlasPaths[0])); i++)
+constexpr uint32_t kGameApiVersion = 3;
+constexpr const char *kSpriteAtlasPaths[] = {
+    "assets/MazeForgeTDSprite.png",
+    "../assets/MazeForgeTDSprite.png",
+    "../../assets/MazeForgeTDSprite.png"};
+
+void UpdateInputs(st_GameState *state, GameInstance &instance);
+
+bool GetStartupConfig(GameStartupConfig *outConfig)
+{
+    if (outConfig == nullptr)
     {
-        if (rdHotReloadSpriteAtlas(kSpriteAtlasPaths[i]))
+        return false;
+    }
+
+    RuntimeConfig config{};
+    Config_SetDefaults(&config);
+    if (!Config_LoadRuntimeConfig(&config))
+    {
+        if (!Config_SaveRuntimeConfig(&config))
+        {
+            return false;
+        }
+    }
+
+    outConfig->screenWidth = config.video.screenWidth;
+    outConfig->screenHeight = config.video.screenHeight;
+    outConfig->targetFps = config.video.targetFps;
+    return true;
+}
+
+void UpdateSpriteAtlas()
+{
+    for (const char *path : kSpriteAtlasPaths)
+    {
+        if (rdHotReloadSpriteAtlas(path))
         {
             return;
         }
     }
 }
-static void gameRenderOptions(st_GameState *state);
 
-_ScopeTimer Game_ProfileStart(const char *name) { return _profiler_start(name); }
-
-void Game_ProfileStop(_ScopeTimer *timer) { _profiler_stop(timer); }
-
-void Game_Init(st_GameState *state)
+void InitializeRun(GameInstance &instance)
 {
-    Config_SetDefaults(&state->runtime.config);
-    if (!Config_LoadRuntimeConfig(&state->runtime.config))
-    {
-        Config_SaveRuntimeConfig(&state->runtime.config);
-    }
+    st_GameState &state = instance.state;
+    state.saveData = {};
+    state.runtime = {};
+    state.runtime.isPaused = false;
 
-    state->runStatistics = {0};
-    state->runtime.dt = 0.0f;
-    Floor_Init(state);
-    Hero_Init(state);
-    Enemies_Init(state);
-    gameUpdateSpriteAtlas();
-    if (!state->options.hotReload)
-    {
-        state->options.hotReload = true;
-    }
+    Floor_Init(&state);
+    Hero_Init(&state);
+    Enemies_Init(&state);
 }
 
-void Game_Update(st_GameState *state)
+GameInstance *CreateGame(const GameStartupConfig *config)
 {
-    state->runtime.dt = GetFrameTime();
-    Floor_Update(state);
-    gameUpdateInputs(state);
-    Hero_Update(state);
-    if (!state->options.isPaused)
+    if (config == nullptr || config->screenWidth <= 0 || config->screenHeight <= 0 ||
+        config->targetFps <= 0)
     {
-        Enemies_Update(state);
+        return nullptr;
     }
 
-    // Update atlas periodically
-    {
-        static const int updateSpriteCount = 10; // Every 10 frames
-        static int frame = 0;
-        if (frame % updateSpriteCount == 0)
-        {
-            gameUpdateSpriteAtlas();
-            frame = 0;
-        }
-        frame++;
-    }
-
-    state->runStatistics.timeElapsed += state->runtime.dt;
+    std::unique_ptr<GameInstance> instance(new GameInstance{});
+    instance->state.config.video.screenWidth = config->screenWidth;
+    instance->state.config.video.screenHeight = config->screenHeight;
+    instance->state.config.video.targetFps = config->targetFps;
+    InitializeRun(*instance);
+    return instance.release();
 }
 
-void Game_Render(st_GameState *state)
+void UpdateGame(GameInstance *instance)
 {
-    (void)state;
+    if (instance == nullptr)
+    {
+        return;
+    }
+
+    st_GameState &state = instance->state;
+    state.runtime.dt = GetFrameTime();
+    Floor_Update(&state);
+    UpdateInputs(&state, *instance);
+    Hero_Update(&state);
+    if (!state.runtime.isPaused)
+    {
+        Enemies_Update(&state);
+    }
+
+    if (state.runtime.atlasUpdateFrames == 0)
+    {
+        UpdateSpriteAtlas();
+    }
+    state.runtime.atlasUpdateFrames = (state.runtime.atlasUpdateFrames + 1) % 10;
+    state.saveData.runStatistics.timeElapsed += state.runtime.dt;
+}
+
+void RenderOptions(st_GameState *state)
+{
+    if (!state->runtime.debugEnabled)
+    {
+        return;
+    }
+
+    const Vector2 mousePos = GetMousePosition();
+    char buffer[32];
+    snprintf(buffer, sizeof(buffer), "Mouse: %.0f, %.0f", mousePos.x, mousePos.y);
+    rdAddText(LAYER_UI, mousePos, buffer);
+    const Vector2 tileCoord = {mousePos.x / TILE_SIZE, mousePos.y / TILE_SIZE};
+    snprintf(buffer, sizeof(buffer), "Tile: %.0f, %.0f", tileCoord.x, tileCoord.y);
+    rdAddText(LAYER_UI, {mousePos.x, mousePos.y + 20}, buffer);
+}
+
+void RenderGame(GameInstance *instance)
+{
+    if (instance == nullptr)
+    {
+        return;
+    }
+
+    st_GameState &state = instance->state;
     rdBeginFrame(Color{12, 15, 20, 255});
-    Floor_Render(state);
-    Hero_Render(state);
-    Enemies_Render(state);
-    gameRenderOptions(state);
+    Floor_Render(&state);
+    Hero_Render(&state);
+    Enemies_Render(&state);
+    RenderOptions(&state);
     rdRender();
     rdEndFrame();
 }
 
-static void gameUpdateInputs(st_GameState *state)
+void PrepareUnload()
+{
+    rdUnloadSpriteAtlas();
+}
+
+void OnReload(GameInstance *instance)
+{
+    instance->state.runtime.atlasUpdateFrames = 0;
+    Enemies_RecalculateFlowField(&instance->state);
+}
+
+void DestroyGame(GameInstance *instance)
+{
+    if (instance == nullptr)
+    {
+        return;
+    }
+    PrepareUnload();
+    delete instance;
+}
+
+void UpdateInputs(st_GameState *state, GameInstance &instance)
 {
     static bool debugEnabled = false;
     static bool restartRequested = false;
-    static bool isPaused = false;
-    // TODO: map to keybings from user settigns
+    static bool pauseRequested = false;
+
     if (!IsKeyDown(KEY_LEFT_CONTROL))
     {
-        state->inputs.up = IsKeyDown(KEY_W) || IsKeyDown(KEY_UP);
-        state->inputs.down = IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN);
-        state->inputs.left = IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT);
-        state->inputs.right = IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT);
+        state->runtime.inputs.up = IsKeyDown(KEY_W) || IsKeyDown(KEY_UP);
+        state->runtime.inputs.down = IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN);
+        state->runtime.inputs.left = IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT);
+        state->runtime.inputs.right = IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT);
     }
 
-    // Enabled debug mode with Ctrl + D
+    if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_D))
     {
-        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_D))
+        if (!debugEnabled)
         {
-            if (!debugEnabled)
-            {
-                state->options.debugEnabled = !state->options.debugEnabled;
-                debugEnabled = true;
-            }
-        }
-        else
-        {
-            debugEnabled = false;
+            state->runtime.debugEnabled = !state->runtime.debugEnabled;
+            debugEnabled = true;
         }
     }
-
-    // Toggle pause with Ctrl + P
+    else
     {
-        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_P))
-        {
-            if (!isPaused)
-            {
-                state->options.isPaused = !state->options.isPaused;
-                isPaused = true;
-            }
-        }
-        else
-        {
-            isPaused = false;
-        }
+        debugEnabled = false;
     }
 
-    // Restart run with Ctrl + R
+    if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_P))
     {
-        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_R))
+        if (!pauseRequested)
         {
-            if (!restartRequested)
-            {
-                state->options.hotReload = false;
-                Game_Init(state);
-                restartRequested = true;
-            }
+            state->runtime.isPaused = !state->runtime.isPaused;
+            pauseRequested = true;
         }
-        else
+    }
+    else
+    {
+        pauseRequested = false;
+    }
+
+    if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_R))
+    {
+        if (!restartRequested)
         {
-            restartRequested = false;
+            InitializeRun(instance);
+            restartRequested = true;
         }
+    }
+    else
+    {
+        restartRequested = false;
     }
 }
 
-static void gameRenderOptions(st_GameState *state)
+const GameApiV3 kGameApi = {
+    kGameApiVersion,
+    sizeof(GameApiV3),
+    GetStartupConfig,
+    CreateGame,
+    UpdateGame,
+    RenderGame,
+    PrepareUnload,
+    OnReload,
+    DestroyGame};
+}
+
+const GameApiV3 *Game_GetApi(void)
 {
-    if (state->options.debugEnabled)
-    {
-        Vector2 mousePos = GetMousePosition();
-        char buffer[32];
-        snprintf(buffer, sizeof(buffer), "Mouse: %.0f, %.0f", mousePos.x, mousePos.y);
-        rdAddText(LAYER_UI, mousePos, buffer);
-        // Draw tile coordinates
-        Vector2 tileCoord = {mousePos.x / TILE_SIZE, mousePos.y / TILE_SIZE};
-        snprintf(buffer, sizeof(buffer), "Tile: %.0f, %.0f", tileCoord.x, tileCoord.y);
-        rdAddText(LAYER_UI, (Vector2){mousePos.x, mousePos.y + 20}, buffer);
-    }
+    return &kGameApi;
 }

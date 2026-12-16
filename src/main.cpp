@@ -1,7 +1,7 @@
 #include <stdbool.h>
-#include <memory>
 #include <stdio.h>
 #include <string.h>
+#include "api/game_api.h"
 #include "logger.h"
 #include "profiler.h"
 
@@ -11,13 +11,7 @@
 #define NOUSER
 #include <windows.h>
 
-struct st_GameState;
-
-typedef void (*GameInitFn)(struct st_GameState *state);
-typedef void (*GameUpdateFn)(struct st_GameState *state);
-typedef void (*GameRenderFn)(const struct st_GameState *state);
-typedef _ScopeTimer (*GameProfileStartFn)(const char *name);
-typedef void (*GameProfileStopFn)(_ScopeTimer *timer);
+typedef const GameApiV3 *(*GameGetApiFn)(void);
 
 typedef struct GameCode
 {
@@ -25,11 +19,7 @@ typedef struct GameCode
     FILETIME lastWriteTime;
     char sourceDllPath[MAX_PATH];
     char hotDllPath[MAX_PATH];
-    GameInitFn init;
-    GameUpdateFn update;
-    GameRenderFn render;
-    GameProfileStartFn profileStart;
-    GameProfileStopFn profileStop;
+    const GameApiV3 *api;
 } GameCode;
 
 /**
@@ -247,14 +237,17 @@ static bool LoadGameCodeFromPath(const char *sourceDllPath, GameCode *outCode)
         return false;
     }
 
-    code.init = (GameInitFn)GetProcAddress(code.module, "Game_Init");
-    code.update = (GameUpdateFn)GetProcAddress(code.module, "Game_Update");
-    code.render = (GameRenderFn)GetProcAddress(code.module, "Game_Render");
-    code.profileStart = (GameProfileStartFn)GetProcAddress(code.module, "Game_ProfileStart");
-    code.profileStop = (GameProfileStopFn)GetProcAddress(code.module, "Game_ProfileStop");
+    GameGetApiFn getApi = (GameGetApiFn)GetProcAddress(code.module, "Game_GetApi");
+    if (getApi != NULL)
+    {
+        code.api = getApi();
+    }
 
-    if (code.init == NULL || code.update == NULL || code.render == NULL ||
-        code.profileStart == NULL || code.profileStop == NULL)
+    if (code.api == NULL || code.api->abiVersion != 3 ||
+        code.api->structSize < sizeof(GameApiV3) || code.api->getStartupConfig == NULL ||
+        code.api->create == NULL || code.api->update == NULL || code.api->render == NULL ||
+        code.api->prepareUnload == NULL || code.api->onReload == NULL ||
+        code.api->destroy == NULL)
     {
         UnloadGameCode(&code);
         return false;
@@ -284,7 +277,7 @@ static bool HasGameDllChanged(const GameCode *code)
  * @param code Loaded game code bundle to replace.
  * @return true when reload completes successfully.
  */
-static bool ReloadGameCode(GameCode *code)
+static bool ReloadGameCode(GameCode *code, GameInstance *instance)
 {
     GameCode newCode;
     if (!LoadGameCodeFromPath(code->sourceDllPath, &newCode))
@@ -292,15 +285,15 @@ static bool ReloadGameCode(GameCode *code)
         return false;
     }
 
+    code->api->prepareUnload();
     UnloadGameCode(code);
     *code = newCode;
+    code->api->onReload(instance);
     return true;
 }
 #endif
 
 #include <raylib.h>
-#include "game.h"
-
 /**
  * @brief Runs the application host loop and hot-reload integration.
  * @return Process exit code.
@@ -310,7 +303,9 @@ int main()
 #if defined(_WIN32)
     char gameDllPath[MAX_PATH];
     GameCode gameCode;
+    GameStartupConfig startupConfig = {0};
     float reloadTimer = 0.0f;
+    GameInstance *gameInstance = NULL;
 
     CleanupStaleHotDlls();
 
@@ -326,21 +321,34 @@ int main()
         return 1;
     }
 
-    std::unique_ptr<st_GameState> gameState = std::make_unique<st_GameState>();
-    gameCode.init(gameState.get());
+    if (!gameCode.api->getStartupConfig(&startupConfig))
+    {
+        SM_ERROR("[GAME] Failed to load startup configuration.");
+        UnloadGameCode(&gameCode);
+        return 1;
+    }
 
     // Initialize raylib
     InitWindow(
-        gameState->runtime.config.video.screenWidth,
-        gameState->runtime.config.video.screenHeight,
+        startupConfig.screenWidth,
+        startupConfig.screenHeight,
         "Factorio");
     SetExitKey(KEY_NULL);
-    SetTargetFPS(gameState->runtime.config.video.targetFps);
+    SetTargetFPS(startupConfig.targetFps);
+
+    gameInstance = gameCode.api->create(&startupConfig);
+    if (gameInstance == NULL)
+    {
+        SM_ERROR("[GAME] Failed to initialize the game.");
+        UnloadGameCode(&gameCode);
+        CloseWindow();
+        return 1;
+    }
 
     // Main game loop
     while (!WindowShouldClose())
     {
-        _ScopeTimer frameTimer = gameCode.profileStart("FRAME_RATE");
+        _ScopeTimer frameTimer = _profiler_start("FRAME_RATE");
         reloadTimer += GetFrameTime();
 
         if (IsKeyPressed(KEY_F5) || reloadTimer >= 0.50f)
@@ -349,11 +357,9 @@ int main()
 
             if (HasGameDllChanged(&gameCode))
             {
-                if (ReloadGameCode(&gameCode))
+                if (ReloadGameCode(&gameCode, gameInstance))
                 {
-                    gameCode.init(gameState.get());
                     SM_DEBUG("[HOT-RELOAD] Reloaded %s", gameCode.sourceDllPath);
-                    SetTargetFPS(gameState->runtime.config.video.targetFps);
                 }
                 else
                 {
@@ -362,11 +368,12 @@ int main()
             }
         }
 
-        gameCode.update(gameState.get());
-        gameCode.render(gameState.get());
-        gameCode.profileStop(&frameTimer);
+        gameCode.api->update(gameInstance);
+        gameCode.api->render(gameInstance);
+        _profiler_stop(&frameTimer);
     }
 
+    gameCode.api->destroy(gameInstance);
     UnloadGameCode(&gameCode);
     CloseWindow();
 

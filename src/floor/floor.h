@@ -1,7 +1,6 @@
 #pragma once
-#include "datatypes.h"
-#include "room.h"
-#include <raylib.h>
+#include "game/game_state.h"
+#include "floor/room_types.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -18,7 +17,7 @@ void Floor_AddRoom(st_FloorDefinition *floor, st_Room room);
 void Floor_ReserveRooms(st_FloorDefinition *floor, size_t count);
 size_t Floor_GetAllocatedSize(const st_FloorDefinition *floor);
 
-inline e_RoomType Floor_GetRoomType(st_GameState *state) { return Floor_GetRoom(&state->floor, state->hero.posInFloor)->type; }
+inline e_RoomType Floor_GetRoomType(st_GameState *state) { return Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor)->type; }
 inline Rectangle Floor_GetDoor(e_Direction doorDirection)
 {
     switch (doorDirection)

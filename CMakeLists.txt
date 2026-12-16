@@ -80,8 +80,8 @@ target_include_directories(FactorioGame PRIVATE ${FACTORIO_INCLUDE_DIRS})
 target_link_libraries(FactorioGame raylib)
 
 if(MINGW)
-    # Make hot-reload DLL self-contained when launched outside MSYS2 shells.
-    target_link_options(FactorioGame PRIVATE -static-libgcc -static-libstdc++)
+    # Bundle MinGW runtimes so the hot-reload DLL works outside MSYS2 shells.
+    target_link_options(FactorioGame PRIVATE -static-libgcc)
 
     get_filename_component(MINGW_BIN_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
     set(FACTORIO_MINGW_RUNTIME_DLLS
@@ -139,3 +139,13 @@ message(STATUS "Configured to build:")
 message(STATUS "  - Factorio (host executable)")
 message(STATUS "  - FactorioGame (hot-reload library)")
 message(STATUS "Binaries will be placed in: ${CMAKE_BINARY_DIR}/bin")
+
+include(CTest)
+if(BUILD_TESTING)
+    set(FACTORIO_TEST_SOURCES ${FACTORIO_GAME_LIB_SOURCES})
+    list(REMOVE_ITEM FACTORIO_TEST_SOURCES src/game.cpp)
+    add_executable(EnemyTest tests/enemy_test.cpp ${FACTORIO_TEST_SOURCES})
+    target_include_directories(EnemyTest PRIVATE ${FACTORIO_INCLUDE_DIRS})
+    target_link_libraries(EnemyTest PRIVATE raylib)
+    add_test(NAME EnemyTest COMMAND EnemyTest)
+endif()

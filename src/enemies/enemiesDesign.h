@@ -1,6 +1,6 @@
 #pragma once
-#include "raylib.h"
 #include "enemies/enemy_types.h"
+#include "raylib.h"
 
 static const st_EnemyFloorDef ENEMY_FLOOR_DEF_LIST[FLOOR_COUNT] = {
     [FLOOR_NONE] =
@@ -16,14 +16,14 @@ static const st_EnemyFloorDef ENEMY_FLOOR_DEF_LIST[FLOOR_COUNT] = {
             .minEnemyLevel = ENEMY_BASIC,
             .maxEnemyLevel = ENEMY_BASIC,
             .minEnemyCountPerRoom = 1,
-            .maxEnemyCountPerRoom = 3,
+            .maxEnemyCountPerRoom = 30,
         },
     [FLOOR_L2] =
         {
             .minEnemyLevel = ENEMY_BASIC,
             .maxEnemyLevel = ENEMY_FAST,
             .minEnemyCountPerRoom = 2,
-            .maxEnemyCountPerRoom = 4,
+            .maxEnemyCountPerRoom = 20,
         }
 
 };
@@ -36,7 +36,8 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
             .velocity = 0.0f,
             .damage = 0.0f,
             .attackSpeed = 0.0f,
-            .range = 0.0f,
+            .attackRange = 0.0f,
+            .minRange = 0.0f,
             .idle = SPRITE_NONE,
             .attack = SPRITE_NONE,
             .death = SPRITE_NONE,
@@ -50,7 +51,8 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
             .velocity = 100.0f,
             .damage = 10.0f,
             .attackSpeed = 1.0f,
-            .range = 50.0f,
+            .attackRange = 230.0f,
+            .minRange = 200.0f,
             .idle = SPRITE_NONE,
             .attack = SPRITE_NONE,
             .death = SPRITE_NONE,
@@ -64,7 +66,8 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
             .velocity = 50.0f,
             .damage = 8.0f,
             .attackSpeed = 1.5f,
-            .range = 40.0f,
+            .attackRange = 40.0f,
+            .minRange = 20.0f,
             .idle = SPRITE_NONE,
             .attack = SPRITE_NONE,
             .death = SPRITE_NONE,

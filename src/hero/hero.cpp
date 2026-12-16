@@ -54,11 +54,13 @@ void Hero_Update(st_GameState *state)
                 const Vector2 testingPosition = {
                     state->saveData.hero.centerPosInRoom.x + moveAmmount.x,
                     state->saveData.hero.centerPosInRoom.y};
-                const Rectangle bounds = BoundsFromCenter(testingPosition, state->saveData.hero.size);
+                const Rectangle bounds =
+                    BoundsFromCenter(testingPosition, state->saveData.hero.size);
                 const int wall =
                     Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
                 if (wall == -1 &&
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) == -1)
+                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) ==
+                        -1)
                 {
                     state->saveData.hero.centerPosInRoom.x += moveAmmount.x;
                 }
@@ -84,11 +86,13 @@ void Hero_Update(st_GameState *state)
                 const Vector2 testingPosition = {
                     state->saveData.hero.centerPosInRoom.x,
                     state->saveData.hero.centerPosInRoom.y + moveAmmount.y};
-                const Rectangle bounds = BoundsFromCenter(testingPosition, state->saveData.hero.size);
+                const Rectangle bounds =
+                    BoundsFromCenter(testingPosition, state->saveData.hero.size);
                 const int wall =
                     Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
                 if (wall == -1 &&
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) == -1)
+                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) ==
+                        -1)
                 {
                     state->saveData.hero.centerPosInRoom.y += moveAmmount.y;
                 }
@@ -123,14 +127,13 @@ void Hero_Update(st_GameState *state)
             Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
         const Rectangle heroBounds =
             BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
-        for (int dir = DIR_UP; dir <= DIR_RIGHT; dir++)
+        const int doorCollision =
+            Room_CheckCollision(currentRoom, heroBounds, ROOM_COLLISION_CHECK_OPEN_DOOR);
+        if (doorCollision != -1)
         {
-            const e_Direction doorDirection = static_cast<e_Direction>(dir);
-            if (Room_CheckCollision(
-                    currentRoom, heroBounds, ROOM_COLLISION_CHECK_OPEN_DOOR, doorDirection) == dir &&
-                Floor_CanMove(state, doorDirection))
+            const e_Direction doorDirection = static_cast<e_Direction>(doorCollision);
+            if (Floor_CanMove(state, doorDirection))
             {
-
                 // Handle room transition here
                 switch (doorDirection)
                 {
@@ -177,10 +180,6 @@ void Hero_Update(st_GameState *state)
                 default:
                     break;
                 }
-            }
-            if (hasPlayerMovedToNewRoom)
-            {
-                break;
             }
         }
 

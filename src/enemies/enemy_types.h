@@ -43,7 +43,8 @@ typedef struct st_EnemyDef
     float velocity;
     float damage;
     float attackSpeed;
-    float range;
+    float attackRange; // Minimum range at which the enemy can attack the hero
+    float minRange; // Minimum range between enemy and hero. Bellow this range enemy will move back
     SpriteID idle;
     SpriteID attack;
     SpriteID death;

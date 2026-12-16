@@ -4,7 +4,7 @@
 #define MAX_ROOMS_Y (20)
 #define MAX_ROOMS (MAX_ROOMS_X * MAX_ROOMS_Y)
 #define MAX_ROOMS_PER_FLOOR (50)
-#define MAX_ENEMIES_PER_ROOM (16)
+#define MAX_ENEMIES_PER_ROOM (32)
 
 #define MAX_TILES_X (19)
 #define MAX_TILES_Y (15)

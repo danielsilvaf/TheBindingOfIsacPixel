@@ -44,6 +44,13 @@ Vector2 Enemies_GetFlowDirection(e_EnemyFlowDirection flow)
     return {0, 0};
 }
 
+static bool EnemyCanMoveTo(const st_Room *room, Vector2 proposedPosition, const st_Enemy &enemy)
+{
+    const Rectangle bounds = BoundsFromCenter(proposedPosition, enemy.def.size);
+    return Room_CheckCollision(room, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS, &enemy) == -1 &&
+           Room_CheckCollision(room, bounds, ROOM_COLLISION_CHECK_ENEMIES, &enemy) == -1;
+}
+
 void Enemies_Init(st_GameState *state) {}
 
 void Enemies_Update(st_GameState *state)
@@ -52,34 +59,86 @@ void Enemies_Update(st_GameState *state)
     st_Room *room = Floor_GetRoom(&state->saveData.floor, currentRoom);
     for (st_Enemy &enemy : room->enemies.enemies)
     {
-        Vector2 proposedPos = enemy.centerPos;
-        // implemenet enemy AI movement logic here
+        switch (enemy.state)
+        {
+        case ENEMY_STATE_IDLE:
+            break;
+        case ENEMY_STATE_WALK:
         {
             const Vector2 currentEnemyPos = enemy.centerPos;
-            const Vector2 currentEnemyTile = {
-                (int)(currentEnemyPos.x / TILE_SIZE),
-                (int)(currentEnemyPos.y / TILE_SIZE)};
-            if (currentEnemyPos.x < 0 || currentEnemyPos.y < 0 ||
-                currentEnemyTile.x >= MAX_TILES_X || currentEnemyTile.y >= MAX_TILES_Y)
+            const Vector2 tile = {
+                static_cast<float>(currentEnemyPos.x / TILE_SIZE),
+                static_cast<float>(currentEnemyPos.y / TILE_SIZE)};
+            if (currentEnemyPos.x < 0 || currentEnemyPos.y < 0 || tile.x >= MAX_TILES_X ||
+                tile.y >= MAX_TILES_Y)
             {
                 SM_WARNING("Enemy outside the room cannot follow the flow field");
                 continue;
             }
-            const int currentEnemyTileIndex = currentEnemyTile.x + currentEnemyTile.y * MAX_TILES_X;
-            const Vector2 bestDirection =
-                Enemies_GetFlowDirection(state->runtime.enemiesFlowField[currentEnemyTileIndex]);
+            const int currentEnemyTileIndex =
+                static_cast<int>(tile.x) + static_cast<int>(tile.y) * MAX_TILES_X;
 
-            proposedPos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
-            proposedPos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
-        }
+            Vector2 bestDirection = {0, 0};
+            // Check if the current enemy is in range for attacking the hero
+            {
+                const Vector2 heroPos = state->saveData.hero.centerPosInRoom;
+                if (Vector2Distance(currentEnemyPos, heroPos) <= enemy.def.attackRange &&
+                    Vector2Distance(currentEnemyPos, heroPos) >= enemy.def.minRange)
+                {
+                    // TODO: attack
+                    // enemy.state = ENEMY_STATE_ATTACK;
+                    continue;
+                }
 
-        // implement enemy collision with room boundaries and other enemies
-        {
-            // TODO: implement physics-based collision with room boundaries and other enemies
-            enemy.centerPos = proposedPos;
+                // if the enemy is less than the minimum range, it should move back
+                if (Vector2Distance(currentEnemyPos, heroPos) < enemy.def.minRange)
+                {
+                    // calculate the normalized direction vector away from the hero
+                    bestDirection.x = currentEnemyPos.x - heroPos.x;
+                    bestDirection.y = currentEnemyPos.y - heroPos.y;
+                    bestDirection = Vector2Normalize(bestDirection);
+                }
+            }
+
+            // If bestDirection is still {0, 0}, use the flow field direction
+            {
+                if (bestDirection.x == 0 && bestDirection.y == 0)
+                {
+                    bestDirection = Vector2Normalize(Enemies_GetFlowDirection(
+                        state->runtime.enemiesFlowField[currentEnemyTileIndex]));
+                }
+            }
+
+            const float movingAmmount = enemy.def.velocity * state->runtime.dt;
+
+            // Test on X axis
+            {
+                Vector2 proposedPos = {
+                    enemy.centerPos.x + bestDirection.x * movingAmmount,
+                    enemy.centerPos.y};
+                if (bestDirection.x != 0 && EnemyCanMoveTo(room, proposedPos, enemy))
+                {
+                    enemy.centerPos.x = proposedPos.x;
+                    enemy.boundingBox = BoundsFromCenter(enemy.centerPos, enemy.def.size);
+                }
+            }
+
+            // Test on Y Axis
+            {
+                Vector2 proposedPos = {
+                    enemy.centerPos.x,
+                    enemy.centerPos.y + bestDirection.y * movingAmmount};
+                if (bestDirection.y != 0 && EnemyCanMoveTo(room, proposedPos, enemy))
+                {
+                    enemy.centerPos.y = proposedPos.y;
+                }
+                enemy.boundingBox = BoundsFromCenter(enemy.centerPos, enemy.def.size);
+            }
         }
-        // Update enemy collision box
-        enemy.boundingBox = BoundsFromCenter(enemy.centerPos, enemy.def.size);
+        break;
+        case ENEMY_STATE_ATTACK:
+            continue;
+        }
     }
 }
 
@@ -225,18 +284,8 @@ ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy, std::
         }
 
         const Rectangle enemyBounds = BoundsFromCenter(centerPos, enemy.def.size);
-        bool blocked = false;
-        for (const st_Objects &object : room->objects)
-        {
-            if ((object.type == OBJECT_WALL || object.type == OBJECT_ROCK ||
-                 object.type == OBJECT_WATER) &&
-                CheckCollisionRecs(enemyBounds, Room_GetObjectBounds(object)))
-            {
-                blocked = true;
-                break;
-            }
-        }
-        if (!blocked)
+        if (Room_CheckCollision(room, enemyBounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS) == -1 &&
+            Room_CheckCollision(room, enemyBounds, ROOM_COLLISION_CHECK_ENEMIES) == -1)
         {
             enemy.centerPos = centerPos;
             return true;

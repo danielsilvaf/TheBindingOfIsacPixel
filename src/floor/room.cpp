@@ -1,6 +1,7 @@
 #include "room.h"
 #include "floor.h"
 #include "logger.h"
+#include "raymath.h"
 #include <cstdlib>
 #include <utility>
 
@@ -85,20 +86,42 @@ void Room_GetObjectTileIndices(const st_Objects &object, int *tileIndices)
     }
 }
 
-int Room_CheckCollision(
-    const st_Room *room,
-    const Rectangle &bounds,
-    e_RoomCollisionCheckType type,
-    e_Direction direction)
+static bool CollisionBlocksMovement(
+    const Rectangle &bounds, const Rectangle &obstacle, const st_Enemy *movingEnemy)
 {
-    if (direction != DIR_NONE &&
-        ((type != ROOM_COLLISION_CHECK_OPEN_DOOR && type != ROOM_COLLISION_CHECK_BLOCKED_DOOR) ||
-         direction < DIR_UP || direction > DIR_RIGHT))
+    if (!CheckCollisionRecs(bounds, obstacle))
     {
-        SM_ERROR("Invalid direction filter for room collision: %d", static_cast<int>(direction));
-        std::abort();
+        return false;
+    }
+    if (!movingEnemy || !CheckCollisionRecs(movingEnemy->boundingBox, obstacle))
+    {
+        return true;
     }
 
+    const Rectangle oldOverlap = GetCollisionRec(movingEnemy->boundingBox, obstacle);
+    const Rectangle newOverlap = GetCollisionRec(bounds, obstacle);
+    const float oldArea = oldOverlap.width * oldOverlap.height;
+    const float newArea = newOverlap.width * newOverlap.height;
+    if (newArea != oldArea)
+    {
+        return newArea > oldArea;
+    }
+
+    // An enemy fully inside an obstacle must also be able to move toward its edge.
+    const Vector2 obstacleCenter = {
+        obstacle.x + obstacle.width / 2.0f, obstacle.y + obstacle.height / 2.0f};
+    const Vector2 oldCenter = {
+        movingEnemy->boundingBox.x + movingEnemy->boundingBox.width / 2.0f,
+        movingEnemy->boundingBox.y + movingEnemy->boundingBox.height / 2.0f};
+    const Vector2 newCenter = {bounds.x + bounds.width / 2.0f, bounds.y + bounds.height / 2.0f};
+    return Vector2DistanceSqr(newCenter, obstacleCenter) <=
+           Vector2DistanceSqr(oldCenter, obstacleCenter);
+}
+
+int Room_CheckCollision(
+    const st_Room *room, const Rectangle &bounds, e_RoomCollisionCheckType type,
+    const st_Enemy *movingEnemy)
+{
     switch (type)
     {
     case ROOM_COLLISION_CHECK_WALLS:
@@ -116,7 +139,8 @@ int Room_CheckCollision(
                 (type == ROOM_COLLISION_CHECK_WALLS && object.type == OBJECT_WALL) ||
                 (type == ROOM_COLLISION_CHECK_ROCKS && object.type == OBJECT_ROCK) ||
                 (type == ROOM_COLLISION_CHECK_WATER && object.type == OBJECT_WATER);
-            if (matches && CheckCollisionRecs(bounds, Room_GetObjectBounds(object)))
+            if (matches &&
+                CollisionBlocksMovement(bounds, Room_GetObjectBounds(object), movingEnemy))
             {
                 return static_cast<int>(i);
             }
@@ -124,7 +148,15 @@ int Room_CheckCollision(
         break;
     }
     case ROOM_COLLISION_CHECK_ENEMIES:
-        // Implement enemy collision check here
+        for (size_t i = 0; i < room->enemies.enemies.size(); ++i)
+        {
+            const st_Enemy &enemy = room->enemies.enemies[i];
+            if (&enemy != movingEnemy &&
+                CollisionBlocksMovement(bounds, enemy.boundingBox, movingEnemy))
+            {
+                return static_cast<int>(i);
+            }
+        }
         break;
     case ROOM_COLLISION_CHECK_OPEN_DOOR:
     case ROOM_COLLISION_CHECK_BLOCKED_DOOR:
@@ -132,16 +164,13 @@ int Room_CheckCollision(
         for (int dir = DIR_UP; dir <= DIR_RIGHT; ++dir)
         {
             const e_Direction doorDirection = static_cast<e_Direction>(dir);
-            if (direction != DIR_NONE && doorDirection != direction)
-            {
-                continue;
-            }
             const e_DoorLocked doorState = Room_GetDoorState(room, doorDirection);
-            const bool matches = type == ROOM_COLLISION_CHECK_OPEN_DOOR
-                                     ? doorState == DOOR_OPEN
-                                     : doorState == DOOR_TEMPORARILY_LOCKED ||
-                                           doorState == DOOR_PERMANENTLY_LOCKED;
-            if (matches && CheckCollisionRecs(bounds, Floor_GetDoor(doorDirection)))
+            const bool matches =
+                type == ROOM_COLLISION_CHECK_OPEN_DOOR
+                    ? doorState == DOOR_OPEN
+                    : doorState == DOOR_TEMPORARILY_LOCKED || doorState == DOOR_PERMANENTLY_LOCKED;
+            if (matches &&
+                CollisionBlocksMovement(bounds, Floor_GetDoor(doorDirection), movingEnemy))
             {
                 return dir;
             }
@@ -153,4 +182,10 @@ int Room_CheckCollision(
         std::abort();
     }
     return -1;
+}
+
+const st_Enemy &Room_GetEnemy(const st_Room *room, size_t index)
+{
+    SM_ASSERT(index >= room->enemies.enemies.size(), "Invalid enemy index");
+    return room->enemies.enemies[index];
 }

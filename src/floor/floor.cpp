@@ -130,27 +130,18 @@ void Floor_Render(st_GameState *state)
                 // If it is door need to check if door is open or closed
                 if (spriteID >= SPRITE_DOOR_OPENED_N && spriteID <= SPRITE_DOOR_OPENED_E)
                 {
-
-                    Vector2 testingPosition = state->saveData.hero.posInFloor;
-                    if (y == 0)
+                    e_Direction direction = DIR_NONE;
+                    switch (spriteID)
                     {
-                        testingPosition.y -= 1;
+                    case SPRITE_DOOR_OPENED_N: direction = DIR_UP; break;
+                    case SPRITE_DOOR_OPENED_S: direction = DIR_DOWN; break;
+                    case SPRITE_DOOR_OPENED_W: direction = DIR_LEFT; break;
+                    case SPRITE_DOOR_OPENED_E: direction = DIR_RIGHT; break;
+                    default: break;
                     }
-                    else if (y == MAX_TILES_Y - 1)
-                    {
-                        testingPosition.y += 1;
-                    }
-                    else if (x == 0)
-                    {
-                        testingPosition.x -= 1;
-                    }
-                    else if (x == MAX_TILES_X - 1)
-                    {
-                        testingPosition.x += 1;
-                    }
-
-                    const st_Room *target = Floor_GetRoom(&state->saveData.floor, testingPosition);
-                    if (target && target->blocked)
+                    const e_DoorLocked doorState = Room_GetDoorState(room, direction);
+                    if (doorState == DOOR_TEMPORARILY_LOCKED ||
+                        doorState == DOOR_PERMANENTLY_LOCKED)
                     {
                         switch (spriteID)
                         {
@@ -177,39 +168,16 @@ void Floor_Render(st_GameState *state)
     // Draw doors to other rooms
     if (state->runtime.debugEnabled)
     {
-        Color doorColor = BROWN;
-
-        if (Floor_CanMove(state, DIR_UP))
+        const st_Room *room = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
+        for (int dir = DIR_UP; dir <= DIR_RIGHT; ++dir)
         {
-            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x, state->saveData.hero.posInFloor.y - 1})->blocked)
+            const e_Direction direction = static_cast<e_Direction>(dir);
+            const e_DoorLocked doorState = Room_GetDoorState(room, direction);
+            if (doorState != DOOR_NOT_AVAILABLE)
             {
-                doorColor = PURPLE;
+                const Color doorColor = doorState == DOOR_OPEN ? BROWN : PURPLE;
+                rdAddRect(LAYER_OBJECTS, Floor_GetDoor(direction), {.color = doorColor, .filled = true});
             }
-            rdAddRect(LAYER_OBJECTS, Floor_GetDoor(DIR_UP), {.color = doorColor, .filled = true});
-        }
-        if (Floor_CanMove(state, DIR_DOWN))
-        {
-            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x, state->saveData.hero.posInFloor.y + 1})->blocked)
-            {
-                doorColor = PURPLE;
-            }
-            rdAddRect(LAYER_OBJECTS, Floor_GetDoor(DIR_DOWN), {.color = doorColor, .filled = true});
-        }
-        if (Floor_CanMove(state, DIR_LEFT))
-        {
-            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x - 1, state->saveData.hero.posInFloor.y})->blocked)
-            {
-                doorColor = PURPLE;
-            }
-            rdAddRect(LAYER_OBJECTS, Floor_GetDoor(DIR_LEFT), {.color = doorColor, .filled = true});
-        }
-        if (Floor_CanMove(state, DIR_RIGHT))
-        {
-            if (Floor_GetRoom(&state->saveData.floor, {state->saveData.hero.posInFloor.x + 1, state->saveData.hero.posInFloor.y})->blocked)
-            {
-                doorColor = PURPLE;
-            }
-            rdAddRect(LAYER_OBJECTS, Floor_GetDoor(DIR_RIGHT), {.color = doorColor, .filled = true});
         }
     }
 

@@ -1,8 +1,8 @@
 #include "floorGen.h"
-#include "room.h"
 #include "enemies.h"
 #include "floor.h"
 #include "logger.h"
+#include "room.h"
 #include "roomDesign.h"
 #include "support/random.h"
 #include <array>
@@ -16,6 +16,8 @@ constexpr Vector2 directions[] = {
     {1, 0},  // East
     {-1, 0}  // West
 };
+
+constexpr e_Direction doorDirections[] = {DIR_UP, DIR_DOWN, DIR_RIGHT, DIR_LEFT};
 
 typedef struct tileMapNeighours
 {
@@ -88,7 +90,10 @@ int tileIndexOf(Vector2 tile) { return tile.y * MAX_TILES_X + tile.x; }
 
 int indexOf(Vector2 room) { return room.y * MAX_ROOMS_X + room.x; }
 
-Vector2 neighbour(Vector2 room, Vector2 direction) { return {room.x + direction.x, room.y + direction.y}; }
+Vector2 neighbour(Vector2 room, Vector2 direction)
+{
+    return {room.x + direction.x, room.y + direction.y};
+}
 
 bool isEmptyCell(const st_FloorGenerator &generator, Vector2 room)
 {
@@ -414,6 +419,7 @@ void writeLevel(st_GameState *state, const st_FloorGenerator &generator)
             }
 
             int mask = 0;
+            st_Room newRoom{};
 
             for (int i = 0; i < 4; ++i)
             {
@@ -425,12 +431,19 @@ void writeLevel(st_GameState *state, const st_FloorGenerator &generator)
                 }
 
                 mask |= 1 << i;
+                const e_RoomType neighbourType = generator.rooms[indexOf(next)];
+                if (neighbourType == ROOM_BLACKSMITH || neighbourType == ROOM_SPECIAL)
+                {
+                    Room_SetDoorState(&newRoom, doorDirections[i], DOOR_PERMANENTLY_LOCKED);
+                }
+                else
+                {
+                    Room_SetDoorState(&newRoom, doorDirections[i], DOOR_OPEN);
+                }
             }
 
-            st_Room newRoom{};
             newRoom.gridPosition = room;
             newRoom.type = type;
-            newRoom.blocked = type == ROOM_SPECIAL || type == ROOM_BLACKSMITH;
             newRoom.layout = layouts[mask];
             Room_SetObjects(&newRoom, GetRoomDesign(newRoom.layout, type, generator.random));
             Floor_AddRoom(floor, std::move(newRoom));
@@ -539,11 +552,15 @@ void getWaterTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 ti
         type = TILE_WATER_CORNER_SW;
     else if (n && !s && w && !e)
         type = TILE_WATER_CORNER_SE;
-    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), type);
+    Room_SetTileType(
+        Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+        tileIndexOf(tile),
+        type);
 }
 
 // Exterior walls are the room border; they are always one tile thick and may have doors.
-static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
+static void getExteriorWallTileRules(
+    st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     const int lastX = MAX_TILES_X - 1;
     const int lastY = MAX_TILES_Y - 1;
@@ -568,13 +585,18 @@ static void getExteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
     else if (x == lastX)
         type = TILE_WALL_EXT_VERTICAL_W;
 
-    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), type);
+    Room_SetTileType(
+        Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+        tileIndexOf(tile),
+        type);
 }
 
 // Interior walls are always one tile thick, so the shape only depends on the four wall neighbours.
-static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
+static void getInteriorWallTileRules(
+    st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
-    const int mask = (tileMap.north ? 1 : 0) | (tileMap.east ? 2 : 0) | (tileMap.south ? 4 : 0) | (tileMap.west ? 8 : 0);
+    const int mask = (tileMap.north ? 1 : 0) | (tileMap.east ? 2 : 0) | (tileMap.south ? 4 : 0) |
+                     (tileMap.west ? 8 : 0);
     // Indexed by mask (N=1, E=2, S=4, W=8). The INNER_* corners are named after the diagonal that
     // is floor.
     static const e_TileType types[16] = {
@@ -594,12 +616,17 @@ static void getInteriorWallTileRules(st_GameState *state, tileMapNeighours tileM
         TILE_WALL_INT_T_E,        // N+S+W (free E)
         TILE_WALL_INT_T_N,        // E+S+W (free N)
         TILE_WALL_INT_CROSS};     // all
-    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), types[mask]);
+    Room_SetTileType(
+        Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+        tileIndexOf(tile),
+        types[mask]);
 }
 
-void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
+void getWallTileRules(
+    st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
-    const bool isExterior = tile.x == 0 || tile.y == 0 || tile.x == MAX_TILES_X - 1 || tile.y == MAX_TILES_Y - 1;
+    const bool isExterior =
+        tile.x == 0 || tile.y == 0 || tile.x == MAX_TILES_X - 1 || tile.y == MAX_TILES_Y - 1;
     if (isExterior)
     {
         getExteriorWallTileRules(state, tileMap, roomGridPosition, tile);
@@ -610,9 +637,17 @@ void getWallTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     }
 }
 
-void getFloorTileRules(st_GameState *state, tileMapNeighours, Vector2 roomGridPosition, Vector2 tile) { Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), TILE_FLOOR); }
+void getFloorTileRules(
+    st_GameState *state, tileMapNeighours, Vector2 roomGridPosition, Vector2 tile)
+{
+    Room_SetTileType(
+        Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+        tileIndexOf(tile),
+        TILE_FLOOR);
+}
 
-void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
+void getDoorTileRules(
+    st_GameState *state, tileMapNeighours tileMap, Vector2 roomGridPosition, Vector2 tile)
 {
     // Implement door tile rules here
     Vector2 doorPosNorth = {9, 0};
@@ -621,41 +656,56 @@ void getDoorTileRules(st_GameState *state, tileMapNeighours tileMap, Vector2 roo
     Vector2 doorPosEast = {18, 7};
     // RULE: Door North
     {
-        if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosNorth.x && tile.y == doorPosNorth.y)
+        if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east &&
+            tile.x == doorPosNorth.x && tile.y == doorPosNorth.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
-                             TILE_DOOR_N); // Mark the tile as floor corner for reference
+            Room_SetTileType(
+                Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+                tileIndexOf(tile),
+                TILE_DOOR_N); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door South
     {
-        if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east && tile.x == doorPosSouth.x && tile.y == doorPosSouth.y)
+        if (!tileMap.north && !tileMap.south && tileMap.west && tileMap.east &&
+            tile.x == doorPosSouth.x && tile.y == doorPosSouth.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
-                             TILE_DOOR_S); // Mark the tile as floor corner for reference
+            Room_SetTileType(
+                Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+                tileIndexOf(tile),
+                TILE_DOOR_S); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door West
     {
-        if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosWest.x && tile.y == doorPosWest.y)
+        if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east &&
+            tile.x == doorPosWest.x && tile.y == doorPosWest.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
-                             TILE_DOOR_W); // Mark the tile as floor corner for reference
+            Room_SetTileType(
+                Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+                tileIndexOf(tile),
+                TILE_DOOR_W); // Mark the tile as floor corner for reference
         }
     }
     // RULE: Door East
     {
-        if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east && tile.x == doorPosEast.x && tile.y == doorPosEast.y)
+        if (tileMap.north && tileMap.south && !tileMap.west && !tileMap.east &&
+            tile.x == doorPosEast.x && tile.y == doorPosEast.y)
         {
-            Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile),
-                             TILE_DOOR_E); // Mark the tile as floor corner for reference
+            Room_SetTileType(
+                Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+                tileIndexOf(tile),
+                TILE_DOOR_E); // Mark the tile as floor corner for reference
         }
     }
 }
 
 void getRockTileRules(st_GameState *state, Vector2 roomGridPosition, Vector2 tile)
 {
-    Room_SetTileType(Floor_GetRoom(&state->saveData.floor, roomGridPosition), tileIndexOf(tile), TILE_ROCK); // Mark the tile as floor corner for reference
+    Room_SetTileType(
+        Floor_GetRoom(&state->saveData.floor, roomGridPosition),
+        tileIndexOf(tile),
+        TILE_ROCK); // Mark the tile as floor corner for reference
 }
 
 void generateTiles(st_GameState *state)
@@ -702,15 +752,16 @@ void generateTiles(st_GameState *state)
     }
 }
 
-bool FloorGen_Generate(
-    st_GameState *state, std::mt19937 &random, const st_FloorGenTuning tuning)
+bool FloorGen_Generate(st_GameState *state, std::mt19937 &random, const st_FloorGenTuning tuning)
 {
     SM_ASSERT(MAX_ROOMS_X <= 5, "The grid must fit the starting branches");
     SM_ASSERT(MAX_ROOMS_Y <= 5, "The grid must fit the starting branches");
     SM_ASSERT(tuning.minGeneratedRooms < 5, "At least five rooms are required");
     SM_ASSERT(tuning.minGeneratedRooms >= tuning.maxGeneratedRooms, "Invalid room count range");
     SM_ASSERT(tuning.maxGeneratedRooms > MAX_ROOMS + 1, "Maximum exceeds the grid capacity");
-    SM_ASSERT(tuning.maxDistanceFromStart < 2, "The distance must fit a starting branch and the end room");
+    SM_ASSERT(
+        tuning.maxDistanceFromStart < 2,
+        "The distance must fit a starting branch and the end room");
 
     st_FloorGenerator generator(random);
     generator.tuning = tuning;

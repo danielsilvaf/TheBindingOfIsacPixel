@@ -31,6 +31,16 @@ static void gameUpdateSpriteAtlas(void)
 }
 static void gameRenderOptions(st_GameState *state);
 
+_ScopeTimer Game_ProfileStart(const char *name)
+{
+    return _profiler_start(name);
+}
+
+void Game_ProfileStop(_ScopeTimer *timer)
+{
+    _profiler_stop(timer);
+}
+
 void Game_Init(st_GameState *state)
 {
     Config_SetDefaults(&state->runtime.config);

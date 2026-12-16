@@ -16,6 +16,8 @@ struct st_GameState;
 typedef void (*GameInitFn)(struct st_GameState *state);
 typedef void (*GameUpdateFn)(struct st_GameState *state);
 typedef void (*GameRenderFn)(const struct st_GameState *state);
+typedef _ScopeTimer (*GameProfileStartFn)(const char *name);
+typedef void (*GameProfileStopFn)(_ScopeTimer *timer);
 
 typedef struct GameCode
 {
@@ -26,6 +28,8 @@ typedef struct GameCode
     GameInitFn init;
     GameUpdateFn update;
     GameRenderFn render;
+    GameProfileStartFn profileStart;
+    GameProfileStopFn profileStop;
 } GameCode;
 
 /**
@@ -246,8 +250,11 @@ static bool LoadGameCodeFromPath(const char *sourceDllPath, GameCode *outCode)
     code.init = (GameInitFn)GetProcAddress(code.module, "Game_Init");
     code.update = (GameUpdateFn)GetProcAddress(code.module, "Game_Update");
     code.render = (GameRenderFn)GetProcAddress(code.module, "Game_Render");
+    code.profileStart = (GameProfileStartFn)GetProcAddress(code.module, "Game_ProfileStart");
+    code.profileStop = (GameProfileStopFn)GetProcAddress(code.module, "Game_ProfileStop");
 
-    if (code.init == NULL || code.update == NULL || code.render == NULL)
+    if (code.init == NULL || code.update == NULL || code.render == NULL ||
+        code.profileStart == NULL || code.profileStop == NULL)
     {
         UnloadGameCode(&code);
         return false;
@@ -333,7 +340,7 @@ int main()
     // Main game loop
     while (!WindowShouldClose())
     {
-        _ScopeTimer frameTimer = _profiler_start("FRAME_RATE");
+        _ScopeTimer frameTimer = gameCode.profileStart("FRAME_RATE");
         reloadTimer += GetFrameTime();
 
         if (IsKeyPressed(KEY_F5) || reloadTimer >= 0.50f)
@@ -357,7 +364,7 @@ int main()
 
         gameCode.update(gameState.get());
         gameCode.render(gameState.get());
-        _profiler_stop(&frameTimer);
+        gameCode.profileStop(&frameTimer);
     }
 
     UnloadGameCode(&gameCode);

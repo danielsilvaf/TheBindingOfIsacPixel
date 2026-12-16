@@ -191,11 +191,27 @@ typedef struct st_Options
     bool hotReload;
 } st_Options;
 
+typedef enum e_EnemyFlowDirection : int
+{
+    ENEMIES_FLOW_UNREACHABLE = 0,
+    ENEMIES_FLOW_TARGET,
+    ENEMIES_FLOW_NORTH,
+    ENEMIES_FLOW_SOUTH,
+    ENEMIES_FLOW_EAST,
+    ENEMIES_FLOW_WEST,
+    ENEMIES_FLOW_SOUTH_EAST,
+    ENEMIES_FLOW_SOUTH_WEST,
+    ENEMIES_FLOW_NORTH_EAST,
+    ENEMIES_FLOW_NORTH_WEST,
+    // Blocked tiles can also carry a direction for an enemy already inside one.
+    ENEMIES_FLOW_BLOCKED = 16
+} e_EnemyFlowDirection;
+
 typedef struct st_GameRuntimeData
 {
     RuntimeConfig config;
     float dt;
-    int enemiesFlowField[MAX_TILES];
+    e_EnemyFlowDirection enemiesFlowField[MAX_TILES];
 } st_GameRuntimeData;
 
 typedef struct st_Enemy

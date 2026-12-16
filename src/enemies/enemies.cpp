@@ -12,16 +12,33 @@ static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &
 static void generateRoom(st_GameState *state, int roomIndex);
 st_Enemy CreateEnemyDefault(e_EnemyType type);
 
-constexpr Vector2 directions[] = {
-    {0, -1}, // North
-    {0, 1},  // South
-    {1, 0},  // East
-    {-1, 0}, // West
-    {1, 1},  // South-East
-    {-1, 1}, // South-West
-    {1, -1}, // North-East
-    {-1, -1} // North-West
+// Order must match the directional values in e_EnemyFlowDirection.
+static constexpr struct
+{
+    int x;
+    int y;
+    e_EnemyFlowDirection reverse;
+} directions[] = {
+    {0, -1, ENEMIES_FLOW_SOUTH},
+    {0, 1, ENEMIES_FLOW_NORTH},
+    {1, 0, ENEMIES_FLOW_WEST},
+    {-1, 0, ENEMIES_FLOW_EAST},
+    {1, 1, ENEMIES_FLOW_NORTH_WEST},
+    {-1, 1, ENEMIES_FLOW_NORTH_EAST},
+    {1, -1, ENEMIES_FLOW_SOUTH_WEST},
+    {-1, -1, ENEMIES_FLOW_SOUTH_EAST}
 };
+
+Vector2 Enemies_GetFlowDirection(e_EnemyFlowDirection flow)
+{
+    const int directionIndex = (flow & ~ENEMIES_FLOW_BLOCKED) - ENEMIES_FLOW_NORTH;
+    if (directionIndex >= 0 && directionIndex < static_cast<int>(sizeof(directions) / sizeof(directions[0])))
+    {
+        const auto &direction = directions[directionIndex];
+        return {static_cast<float>(direction.x), static_cast<float>(direction.y)};
+    }
+    return {0, 0};
+}
 
 void Enemies_Init(st_GameState *state) {}
 
@@ -42,27 +59,8 @@ void Enemies_Update(st_GameState *state)
                 continue;
             }
             const int currentEnemyTileIndex = currentEnemyTile.x + currentEnemyTile.y * MAX_TILES_X;
-            const int currentScore = state->runtime.enemiesFlowField[currentEnemyTileIndex];
-            int bestScore = currentScore;
-            Vector2 bestDirection = {0, 0};
-            // Search what is the best direction to go
-            for (const Vector2 &dir : directions)
-            {
-                Vector2 neighborTile = {currentEnemyTile.x + (int)dir.x, currentEnemyTile.y + (int)dir.y};
-                if (neighborTile.x < 0 || neighborTile.y < 0 || neighborTile.x >= MAX_TILES_X || neighborTile.y >= MAX_TILES_Y)
-                {
-                    continue;
-                }
-                int neighborTileIndex = neighborTile.x + neighborTile.y * MAX_TILES_X;
-                int neighborScore = state->runtime.enemiesFlowField[neighborTileIndex];
-                if (neighborScore >= 0 && neighborScore < bestScore)
-                {
-                    bestScore = neighborScore;
-                    bestDirection = dir;
-                }
-            }
+            const Vector2 bestDirection = Enemies_GetFlowDirection(state->runtime.enemiesFlowField[currentEnemyTileIndex]);
 
-            // We already have the dir vector need to apply movement
             proposedPos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
             proposedPos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
         }
@@ -275,9 +273,11 @@ st_Enemy CreateEnemyDefault(e_EnemyType type)
 
 void Enemies_RecalculateFlowField(st_GameState *state)
 {
+    int scores[MAX_TILES];
     for (int i = 0; i < MAX_TILES; i++)
     {
-        state->runtime.enemiesFlowField[i] = -1;
+        state->runtime.enemiesFlowField[i] = ENEMIES_FLOW_UNREACHABLE;
+        scores[i] = -1;
     }
 
     const Vector2 heroPos = state->hero.posInRoom;
@@ -306,6 +306,7 @@ void Enemies_RecalculateFlowField(st_GameState *state)
             for (int x = object.cb.x1; x <= object.cb.x2; ++x)
             {
                 state->runtime.enemiesFlowField[y * MAX_TILES_X + x] = ENEMIES_FLOW_BLOCKED;
+                scores[y * MAX_TILES_X + x] = MAX_TILES;
             }
         }
     }
@@ -322,27 +323,46 @@ void Enemies_RecalculateFlowField(st_GameState *state)
     int pending[MAX_TILES];
     int head = 0;
     int tail = 0;
-    state->runtime.enemiesFlowField[heroTileIndex] = 0;
+    state->runtime.enemiesFlowField[heroTileIndex] = ENEMIES_FLOW_TARGET;
+    scores[heroTileIndex] = 0;
     pending[tail++] = heroTileIndex;
     while (head < tail)
     {
         const int tileIndex = pending[head++];
         const int x = tileIndex % MAX_TILES_X;
         const int y = tileIndex / MAX_TILES_X;
-        for (Vector2 direction : directions)
+        const int score = scores[tileIndex];
+        for (size_t i = 0; i < sizeof(directions) / sizeof(directions[0]); ++i)
         {
-            const int nextX = x + static_cast<int>(direction.x);
-            const int nextY = y + static_cast<int>(direction.y);
+            const auto &direction = directions[i];
+            const int nextX = x + direction.x;
+            const int nextY = y + direction.y;
             if (nextX < 0 || nextY < 0 || nextX >= MAX_TILES_X || nextY >= MAX_TILES_Y)
             {
                 continue;
             }
             const int nextIndex = nextY * MAX_TILES_X + nextX;
-            if (state->runtime.enemiesFlowField[nextIndex] == -1)
+            const int nextScore = scores[nextIndex];
+            const e_EnemyFlowDirection reverse = direction.reverse;
+            if (nextScore == -1)
             {
-                state->runtime.enemiesFlowField[nextIndex] = state->runtime.enemiesFlowField[tileIndex] + 1;
+                scores[nextIndex] = score + 1;
+                state->runtime.enemiesFlowField[nextIndex] = reverse;
                 pending[tail++] = nextIndex;
             }
+            else if (state->runtime.enemiesFlowField[nextIndex] & ENEMIES_FLOW_BLOCKED)
+            {
+                // Blocked tiles keep an escape direction but are never queued.
+                const int previous = state->runtime.enemiesFlowField[nextIndex] & ~ENEMIES_FLOW_BLOCKED;
+                if (score < nextScore || (score == nextScore && reverse < previous))
+                {
+                    scores[nextIndex] = score;
+                    state->runtime.enemiesFlowField[nextIndex] = static_cast<e_EnemyFlowDirection>(ENEMIES_FLOW_BLOCKED | reverse);
+                }
+            }
+            // Equal-length paths use the original direction priority.
+            else if (nextScore == score + 1 && reverse < state->runtime.enemiesFlowField[nextIndex])
+                state->runtime.enemiesFlowField[nextIndex] = reverse;
         }
     }
 }

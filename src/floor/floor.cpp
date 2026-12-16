@@ -73,6 +73,42 @@ void Floor_Init(st_GameState *state)
 
 void Floor_Update(st_GameState *state) {}
 
+static void renderFlowFieldTile(int x, int y, e_EnemyFlowDirection flow)
+{
+    const Vector2 center = {static_cast<float>(x * TILE_SIZE + TILE_SIZE / 2),
+                            static_cast<float>(y * TILE_SIZE + TILE_SIZE / 2)};
+    if (flow & ENEMIES_FLOW_BLOCKED)
+    {
+        rdAddLine(LAYER_DEBUG, {center.x - 6, center.y - 6}, {center.x + 6, center.y + 6}, {.color = RED});
+        rdAddLine(LAYER_DEBUG, {center.x - 6, center.y + 6}, {center.x + 6, center.y - 6}, {.color = RED});
+    }
+    else if (flow == ENEMIES_FLOW_TARGET)
+    {
+        rdAddLine(LAYER_DEBUG, {center.x - 6, center.y}, {center.x + 6, center.y}, {.color = GREEN});
+        rdAddLine(LAYER_DEBUG, {center.x, center.y - 6}, {center.x, center.y + 6}, {.color = GREEN});
+    }
+    else if (flow == ENEMIES_FLOW_UNREACHABLE)
+    {
+        rdAddLine(LAYER_DEBUG, {center.x - 4, center.y}, {center.x + 4, center.y}, {.color = GRAY});
+    }
+    else
+    {
+        Vector2 direction = Enemies_GetFlowDirection(flow);
+        if (direction.x != 0 && direction.y != 0)
+        {
+            direction.x *= 0.70710678f;
+            direction.y *= 0.70710678f;
+        }
+        const Vector2 start = {center.x - direction.x * 12, center.y - direction.y * 12};
+        const Vector2 end = {center.x + direction.x * 12, center.y + direction.y * 12};
+        const Vector2 left = {end.x - direction.x * 6 - direction.y * 4, end.y - direction.y * 6 + direction.x * 4};
+        const Vector2 right = {end.x - direction.x * 6 + direction.y * 4, end.y - direction.y * 6 - direction.x * 4};
+        rdAddLine(LAYER_DEBUG, start, end, {.color = YELLOW});
+        rdAddLine(LAYER_DEBUG, end, left, {.color = YELLOW});
+        rdAddLine(LAYER_DEBUG, end, right, {.color = YELLOW});
+    }
+}
+
 void Floor_Render(st_GameState *state)
 {
     // Draw room
@@ -369,15 +405,7 @@ void Floor_Render(st_GameState *state)
                     }
                     rdAddText(LAYER_DECALS, (Vector2){x * TILE_SIZE, y * TILE_SIZE}, buffer);
 
-                    // Render Flow field values for debugging
-                    if (state->options.debugEnabled)
-                    {
-                        const int tileIndex = y * MAX_TILES_X + x;
-                        char flowFieldBuffer[8];
-                        const int score = state->runtime.enemiesFlowField[tileIndex];
-                        snprintf(flowFieldBuffer, sizeof(flowFieldBuffer), "%d", score == ENEMIES_FLOW_BLOCKED ? 100 : score);
-                        rdAddText(LAYER_DECALS, (Vector2){x * TILE_SIZE, y * TILE_SIZE + 32}, flowFieldBuffer);
-                    }
+                    renderFlowFieldTile(x, y, state->runtime.enemiesFlowField[y * MAX_TILES_X + x]);
                 }
             }
         }

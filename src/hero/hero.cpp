@@ -24,8 +24,8 @@ void Hero_Init(st_GameState *state)
         state->hero.velocity = 400.0f;        // Example initial velocity
         state->hero.size = (Vector2){32, 96}; // Example player size
         state->hero.health = 100.0f;          // Example initial health
-        Enemies_RecalculateFlowField(state);
     }
+    Enemies_RecalculateFlowField(state);
 }
 
 void Hero_Update(st_GameState *state)

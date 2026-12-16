@@ -72,7 +72,7 @@ static const st_EnemyDef ENEMY_DEF_LIST[ENEMY_COUNT] = {
         },
     [ENEMY_BASIC] =
         {
-            .size = {20.0f, 20.0f},
+            .size = {32.0f, 32.0f},
             .health = 100.0f,
             .velocity = 100.0f,
             .damage = 10.0f,

@@ -1,45 +1,6 @@
 #pragma once
 #include "raylib.h"
-#include "sprites.h"
-
-typedef enum e_FloorLevel
-{
-    FLOOR_NONE = 0,
-    FLOOR_L1,
-    FLOOR_L2,
-    FLOOR_COUNT
-} e_FloorLevel;
-
-typedef enum e_EnemyType
-{
-    ENEMY_NONE = 0,
-    ENEMY_BASIC,
-    ENEMY_FAST,
-    ENEMY_COUNT
-} e_EnemyType;
-
-typedef struct st_EnemyFloorDef
-{
-    e_EnemyType minEnemyLevel;
-    e_EnemyType maxEnemyLevel;
-    int minEnemyCountPerRoom;
-    int maxEnemyCountPerRoom;
-} st_EnemyFloorDef;
-
-typedef struct st_EnemyDef
-{
-    Vector2 size;
-    float health;
-    float velocity;
-    float damage;
-    float attackSpeed;
-    float range;
-    SpriteID idle;
-    SpriteID attack;
-    SpriteID death;
-    SpriteID hurt;
-    SpriteID walk;
-} st_EnemyDef;
+#include "support/datatypes.h"
 
 static const st_EnemyFloorDef ENEMY_FLOOR_DEF_LIST[FLOOR_COUNT] = {
     [FLOOR_NONE] =

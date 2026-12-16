@@ -1,6 +1,5 @@
 #pragma once
 #include "config.h"
-#include "enemiesDesign.h"
 #include "raylib.h"
 #include <vector>
 
@@ -22,6 +21,90 @@
 #define MAX_OBJECTS_PER_ROOM (16)
 
 #define MIN_DISTANCE_TO_HERO (100.0f)
+
+typedef enum SpriteID
+{
+    SPRITE_NONE,
+    SPRITE_HERO,
+    SPRITE_WALL_EXT_CORNER_NW,
+    SPRITE_WALL_EXT_CORNER_NE,
+    SPRITE_WALL_EXT_CORNER_SW,
+    SPRITE_WALL_EXT_CORNER_SE,
+    SPRITE_WALL_EXT_HORIZONTAL_N,
+    SPRITE_WALL_EXT_HORIZONTAL_S,
+    SPRITE_WALL_EXT_VERTICAL_W,
+    SPRITE_WALL_EXT_VERTICAL_E,
+    SPRITE_WALL_EXT_INNER_CORNER_NW,
+    SPRITE_WALL_EXT_INNER_CORNER_NE,
+    SPRITE_WALL_EXT_INNER_CORNER_SW,
+    SPRITE_WALL_EXT_INNER_CORNER_SE,
+    SPRITE_WALL_INT_PILLAR,
+    SPRITE_WALL_INT_END_N,
+    SPRITE_WALL_INT_END_S,
+    SPRITE_WALL_INT_END_E,
+    SPRITE_WALL_INT_END_W,
+    SPRITE_WALL_INT_THIN_V,
+    SPRITE_WALL_INT_THIN_H,
+    SPRITE_WALL_INT_T_N,
+    SPRITE_WALL_INT_T_S,
+    SPRITE_WALL_INT_T_E,
+    SPRITE_WALL_INT_T_W,
+    SPRITE_WALL_INT_CROSS,
+    SPRITE_WALL_INT_CORNER_NW,
+    SPRITE_WALL_INT_CORNER_NE,
+    SPRITE_WALL_INT_CORNER_SW,
+    SPRITE_WALL_INT_CORNER_SE,
+
+    SPRITE_FLOOR,
+
+    SPRITE_DOOR_OPENED_N,
+    SPRITE_DOOR_OPENED_S,
+    SPRITE_DOOR_OPENED_W,
+    SPRITE_DOOR_OPENED_E,
+
+    SPRITE_DOOR_CLOSED_N,
+    SPRITE_DOOR_CLOSED_S,
+    SPRITE_DOOR_CLOSED_W,
+    SPRITE_DOOR_CLOSED_E,
+
+    SPRITE_WATER,
+
+    SPRITE_WATER_N,
+    SPRITE_WATER_S,
+    SPRITE_WATER_E,
+    SPRITE_WATER_W,
+
+    SPRITE_WATER_CORNER_NW,
+    SPRITE_WATER_CORNER_NE,
+    SPRITE_WATER_CORNER_SW,
+    SPRITE_WATER_CORNER_SE,
+
+    SPRITE_WATER_INNER_NW,
+    SPRITE_WATER_INNER_NE,
+    SPRITE_WATER_INNER_SW,
+    SPRITE_WATER_INNER_SE,
+
+    SPRITE_ROCK,
+
+    SPRITE_ORC_WALK,
+    SPRITE_COUNT
+} SpriteID;
+
+typedef enum e_FloorLevel
+{
+    FLOOR_NONE = 0,
+    FLOOR_L1,
+    FLOOR_L2,
+    FLOOR_COUNT
+} e_FloorLevel;
+
+typedef enum e_EnemyType
+{
+    ENEMY_NONE = 0,
+    ENEMY_BASIC,
+    ENEMY_FAST,
+    ENEMY_COUNT
+} e_EnemyType;
 
 typedef enum e_RoomLayout
 {
@@ -143,6 +226,21 @@ typedef enum e_EnemyState
     ENEMY_STATE_WALK
 } e_EnemyState;
 
+typedef struct st_EnemyDef
+{
+    Vector2 size;
+    float health;
+    float velocity;
+    float damage;
+    float attackSpeed;
+    float range;
+    SpriteID idle;
+    SpriteID attack;
+    SpriteID death;
+    SpriteID hurt;
+    SpriteID walk;
+} st_EnemyDef;
+
 typedef struct st_FloorGenTunning
 {
     int density;                   // Depth of the level.
@@ -198,6 +296,7 @@ typedef struct st_Options
 {
     bool debugEnabled;
     bool hotReload;
+    bool isPaused;
 } st_Options;
 
 typedef enum e_EnemyFlowDirection : int
@@ -266,3 +365,22 @@ typedef struct st_GameState
     st_Options options;
     st_RunStatistics runStatistics;
 } st_GameState;
+
+typedef struct rdSpriteDef
+{
+    Rectangle rect;
+    int baseSprite;
+    int frameCount;
+    float animationDuration;
+    Vector2 offset;
+    Rectangle collisionRectTiles;
+    float rotation;
+} rdSpriteDef;
+
+typedef struct st_EnemyFloorDef
+{
+    e_EnemyType minEnemyLevel;
+    e_EnemyType maxEnemyLevel;
+    int minEnemyCountPerRoom;
+    int maxEnemyCountPerRoom;
+} st_EnemyFloorDef;

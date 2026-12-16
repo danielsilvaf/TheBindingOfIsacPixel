@@ -1,85 +1,7 @@
 #pragma once
 
 #include "raylib.h"
-
-typedef struct rdSpriteDef
-{
-    Rectangle rect;
-    int baseSprite;
-    int frameCount;
-    float animationDuration;
-    Vector2 offset;
-    Rectangle collisionRectTiles;
-    float rotation;
-} rdSpriteDef;
-
-typedef enum SpriteID
-{
-    SPRITE_NONE,
-    SPRITE_HERO,
-    SPRITE_WALL_EXT_CORNER_NW,
-    SPRITE_WALL_EXT_CORNER_NE,
-    SPRITE_WALL_EXT_CORNER_SW,
-    SPRITE_WALL_EXT_CORNER_SE,
-    SPRITE_WALL_EXT_HORIZONTAL_N,
-    SPRITE_WALL_EXT_HORIZONTAL_S,
-    SPRITE_WALL_EXT_VERTICAL_W,
-    SPRITE_WALL_EXT_VERTICAL_E,
-    SPRITE_WALL_EXT_INNER_CORNER_NW,
-    SPRITE_WALL_EXT_INNER_CORNER_NE,
-    SPRITE_WALL_EXT_INNER_CORNER_SW,
-    SPRITE_WALL_EXT_INNER_CORNER_SE,
-    SPRITE_WALL_INT_PILLAR,
-    SPRITE_WALL_INT_END_N,
-    SPRITE_WALL_INT_END_S,
-    SPRITE_WALL_INT_END_E,
-    SPRITE_WALL_INT_END_W,
-    SPRITE_WALL_INT_THIN_V,
-    SPRITE_WALL_INT_THIN_H,
-    SPRITE_WALL_INT_T_N,
-    SPRITE_WALL_INT_T_S,
-    SPRITE_WALL_INT_T_E,
-    SPRITE_WALL_INT_T_W,
-    SPRITE_WALL_INT_CROSS,
-    SPRITE_WALL_INT_CORNER_NW,
-    SPRITE_WALL_INT_CORNER_NE,
-    SPRITE_WALL_INT_CORNER_SW,
-    SPRITE_WALL_INT_CORNER_SE,
-
-    SPRITE_FLOOR,
-
-    SPRITE_DOOR_OPENED_N,
-    SPRITE_DOOR_OPENED_S,
-    SPRITE_DOOR_OPENED_W,
-    SPRITE_DOOR_OPENED_E,
-
-    SPRITE_DOOR_CLOSED_N,
-    SPRITE_DOOR_CLOSED_S,
-    SPRITE_DOOR_CLOSED_W,
-    SPRITE_DOOR_CLOSED_E,
-
-    SPRITE_WATER,
-
-    SPRITE_WATER_N,
-    SPRITE_WATER_S,
-    SPRITE_WATER_E,
-    SPRITE_WATER_W,
-
-    SPRITE_WATER_CORNER_NW,
-    SPRITE_WATER_CORNER_NE,
-    SPRITE_WATER_CORNER_SW,
-    SPRITE_WATER_CORNER_SE,
-
-    SPRITE_WATER_INNER_NW,
-    SPRITE_WATER_INNER_NE,
-    SPRITE_WATER_INNER_SW,
-    SPRITE_WATER_INNER_SE,
-
-    SPRITE_ROCK,
-
-    SPRITE_ORC_WALK,
-    SPRITE_COUNT
-} SpriteID;
+#include "support/datatypes.h"
 
 static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
     [SPRITE_NONE] =
@@ -222,6 +144,9 @@ static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
         },
 
     [SPRITE_ORC_WALK] =
-        {.rect = {0.0f, 7680.0f, 64.0f, 64.0f}, .frameCount = 8, .animationDuration = 1.0f}
+        {.rect = {0.0f, 7680.0f, 64.0f, 64.0f},
+         .frameCount = 8,
+         .animationDuration = 1.0f,
+         .offset = {-14.0f, -18.0f}}
 
 };

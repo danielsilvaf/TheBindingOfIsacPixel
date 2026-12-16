@@ -31,15 +31,9 @@ static void gameUpdateSpriteAtlas(void)
 }
 static void gameRenderOptions(st_GameState *state);
 
-_ScopeTimer Game_ProfileStart(const char *name)
-{
-    return _profiler_start(name);
-}
+_ScopeTimer Game_ProfileStart(const char *name) { return _profiler_start(name); }
 
-void Game_ProfileStop(_ScopeTimer *timer)
-{
-    _profiler_stop(timer);
-}
+void Game_ProfileStop(_ScopeTimer *timer) { _profiler_stop(timer); }
 
 void Game_Init(st_GameState *state)
 {
@@ -67,7 +61,10 @@ void Game_Update(st_GameState *state)
     Floor_Update(state);
     gameUpdateInputs(state);
     Hero_Update(state);
-    Enemies_Update(state);
+    if (!state->options.isPaused)
+    {
+        Enemies_Update(state);
+    }
 
     // Update atlas periodically
     {
@@ -100,6 +97,7 @@ static void gameUpdateInputs(st_GameState *state)
 {
     static bool debugEnabled = false;
     static bool restartRequested = false;
+    static bool isPaused = false;
     // TODO: map to keybings from user settigns
     if (!IsKeyDown(KEY_LEFT_CONTROL))
     {
@@ -122,6 +120,22 @@ static void gameUpdateInputs(st_GameState *state)
         else
         {
             debugEnabled = false;
+        }
+    }
+
+    // Toggle pause with Ctrl + P
+    {
+        if (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_P))
+        {
+            if (!isPaused)
+            {
+                state->options.isPaused = !state->options.isPaused;
+                isPaused = true;
+            }
+        }
+        else
+        {
+            isPaused = false;
         }
     }
 

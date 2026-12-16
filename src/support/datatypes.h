@@ -134,6 +134,15 @@ typedef enum e_ObjectType
     OBJECT_LIMIT
 } e_ObjectType;
 
+typedef enum e_EnemyState
+{
+    ENEMY_STATE_IDLE = 0,
+    ENEMY_STATE_ATTACK,
+    ENEMY_STATE_DEAD,
+    ENEMY_STATE_HURT,
+    ENEMY_STATE_WALK
+} e_EnemyState;
+
 typedef struct st_FloorGenTunning
 {
     int density;                   // Depth of the level.
@@ -220,6 +229,8 @@ typedef struct st_Enemy
     st_EnemyDef def;
     Rectangle collisionBox;
     e_EnemyType type;
+    e_EnemyState state;
+    e_EnemyFlowDirection direction;
 } st_Enemy;
 
 typedef struct st_Enemies

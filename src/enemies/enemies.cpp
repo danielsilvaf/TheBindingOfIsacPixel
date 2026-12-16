@@ -26,13 +26,13 @@ static constexpr struct
     {1, 1, ENEMIES_FLOW_NORTH_WEST},
     {-1, 1, ENEMIES_FLOW_NORTH_EAST},
     {1, -1, ENEMIES_FLOW_SOUTH_WEST},
-    {-1, -1, ENEMIES_FLOW_SOUTH_EAST}
-};
+    {-1, -1, ENEMIES_FLOW_SOUTH_EAST}};
 
 Vector2 Enemies_GetFlowDirection(e_EnemyFlowDirection flow)
 {
     const int directionIndex = (flow & ~ENEMIES_FLOW_BLOCKED) - ENEMIES_FLOW_NORTH;
-    if (directionIndex >= 0 && directionIndex < static_cast<int>(sizeof(directions) / sizeof(directions[0])))
+    if (directionIndex >= 0 &&
+        directionIndex < static_cast<int>(sizeof(directions) / sizeof(directions[0])))
     {
         const auto &direction = directions[directionIndex];
         return {static_cast<float>(direction.x), static_cast<float>(direction.y)};
@@ -52,17 +52,22 @@ void Enemies_Update(st_GameState *state)
         // implemenet enemy AI movement logic here
         {
             const Vector2 currentEnemyPos = enemy.pos;
-            const Vector2 currentEnemyTile = {(int)(currentEnemyPos.x / TILE_SIZE), (int)(currentEnemyPos.y / TILE_SIZE)};
-            if (currentEnemyPos.x < 0 || currentEnemyPos.y < 0 || currentEnemyTile.x >= MAX_TILES_X || currentEnemyTile.y >= MAX_TILES_Y)
+            const Vector2 currentEnemyTile = {
+                (int)(currentEnemyPos.x / TILE_SIZE),
+                (int)(currentEnemyPos.y / TILE_SIZE)};
+            if (currentEnemyPos.x < 0 || currentEnemyPos.y < 0 ||
+                currentEnemyTile.x >= MAX_TILES_X || currentEnemyTile.y >= MAX_TILES_Y)
             {
                 SM_WARNING("Enemy outside the room cannot follow the flow field");
                 continue;
             }
             const int currentEnemyTileIndex = currentEnemyTile.x + currentEnemyTile.y * MAX_TILES_X;
-            const Vector2 bestDirection = Enemies_GetFlowDirection(state->runtime.enemiesFlowField[currentEnemyTileIndex]);
+            const Vector2 bestDirection =
+                Enemies_GetFlowDirection(state->runtime.enemiesFlowField[currentEnemyTileIndex]);
 
             proposedPos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
             proposedPos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
+            enemy.direction = state->runtime.enemiesFlowField[currentEnemyTileIndex];
         }
 
         // implement enemy collision with room boundaries and other enemies
@@ -81,20 +86,54 @@ void Enemies_Render(st_GameState *state)
     st_Room *room = Floor_GetRoom(&state->floor, currentRoom);
     for (const st_Enemy &enemy : room->enemies.enemies)
     {
-        Color enemyColor = RED;
-        switch (enemy.type)
+        SpriteID sprite = SPRITE_NONE;
+        switch (enemy.state)
         {
-        case ENEMY_BASIC:
-            enemyColor = RED;
+        case ENEMY_STATE_IDLE:
+            sprite = enemy.def.idle;
             break;
-        case ENEMY_FAST:
-            enemyColor = BLUE;
+        case ENEMY_STATE_ATTACK:
+            sprite = enemy.def.attack;
+            break;
+        case ENEMY_STATE_DEAD:
+            sprite = enemy.def.death;
+            break;
+        case ENEMY_STATE_HURT:
+            sprite = enemy.def.hurt;
+            break;
+        case ENEMY_STATE_WALK:
+            sprite = enemy.def.walk;
             break;
         default:
             break;
         }
-
-        rdAddRect(LAYER_OBJECTS_TOP, enemy.collisionBox, {.color = enemyColor, .filled = true});
+        if (sprite != SPRITE_NONE)
+        {
+            // Check if sprite requires flip based on enemy direction
+            bool flipH = false;
+            if (enemy.direction == ENEMIES_FLOW_WEST ||
+                enemy.direction == ENEMIES_FLOW_SOUTH_WEST ||
+                enemy.direction == ENEMIES_FLOW_NORTH_WEST)
+            {
+                flipH = true;
+            }
+            st_rSpriteOptions options = rdSpriteOptionsDefault();
+            options.flipH = flipH;
+            rdAddSprite(LAYER_OBJECTS_TOP, sprite, enemy.pos, options);
+            // Draw hitbox for debugging
+            if (state->options.debugEnabled)
+            {
+                rdAddRect(
+                    LAYER_OBJECTS_TOP,
+                    enemy.collisionBox,
+                    {.color = YELLOW, .filled = false});
+            }
+        }
+        else
+        {
+            // TODO: remove later. Just for the enemies that don't have sprites
+            rdAddRect(LAYER_OBJECTS_TOP, enemy.collisionBox, {.color = RED, .filled = true});
+        }
     }
 }
 
@@ -113,7 +152,11 @@ static void generateRoom(st_GameState *state, int roomIndex)
         {
             const int enemyCount = ChooseEnemyCount(state);
             const e_EnemyType enemyType = ChooseEnemyType(state);
-            Log_Message("Spawning %d enemies of type %d for room %d", enemyCount, enemyType, roomIndex);
+            Log_Message(
+                "Spawning %d enemies of type %d for room %d",
+                enemyCount,
+                enemyType,
+                roomIndex);
             for (int i = 0; i < enemyCount; i++)
             {
                 st_Enemy enemy = CreateEnemyDefault(enemyType);
@@ -155,7 +198,8 @@ static int ChooseEnemyCount(st_GameState *state)
 
 static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy)
 {
-    if (enemy.def.size.x <= 0 || enemy.def.size.y <= 0 || enemy.def.size.x > ROOM_SIZE_X || enemy.def.size.y > ROOM_SIZE_Y)
+    if (enemy.def.size.x <= 0 || enemy.def.size.y <= 0 || enemy.def.size.x > ROOM_SIZE_X ||
+        enemy.def.size.y > ROOM_SIZE_Y)
     {
         return false;
     }
@@ -163,7 +207,10 @@ static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &
     const int maxAttempts = 100;
     for (int attempts = 0; attempts < maxAttempts; ++attempts)
     {
-        const Vector2 pos = {static_cast<float>(GetRandomValue(0, static_cast<int>(ROOM_SIZE_X - enemy.def.size.x))), static_cast<float>(GetRandomValue(0, static_cast<int>(ROOM_SIZE_Y - enemy.def.size.y)))};
+        const Vector2 pos = {
+            static_cast<float>(GetRandomValue(0, static_cast<int>(ROOM_SIZE_X - enemy.def.size.x))),
+            static_cast<float>(
+                GetRandomValue(0, static_cast<int>(ROOM_SIZE_Y - enemy.def.size.y)))};
         if (Vector2Distance(pos, heroPos) < MIN_DISTANCE_TO_HERO)
         {
             continue;
@@ -173,7 +220,9 @@ static bool ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &
         bool blocked = false;
         for (const st_Objects &object : room->objects)
         {
-            if ((object.type == OBJECT_WALL || object.type == OBJECT_ROCK || object.type == OBJECT_WATER) && CheckCollisionRecs(enemyBounds, Room_GetObjectBounds(object)))
+            if ((object.type == OBJECT_WALL || object.type == OBJECT_ROCK ||
+                 object.type == OBJECT_WATER) &&
+                CheckCollisionRecs(enemyBounds, Room_GetObjectBounds(object)))
             {
                 blocked = true;
                 break;
@@ -251,7 +300,10 @@ void Enemies_ClearAllRooms(st_GameState *state)
     }
 }
 
-void Enemies_ClearCurrentRoom(st_GameState *state) { Enemies_ClearRoom(state, Floor_GetCurrentRoomIndex(state)); }
+void Enemies_ClearCurrentRoom(st_GameState *state)
+{
+    Enemies_ClearRoom(state, Floor_GetCurrentRoomIndex(state));
+}
 
 void Enemies_ClearRoom(st_GameState *state, int roomIndex)
 {
@@ -268,6 +320,8 @@ st_Enemy CreateEnemyDefault(e_EnemyType type)
     st_Enemy enemy{};
     enemy.type = type;
     enemy.def = def;
+    // TODO: later change to idle
+    enemy.state = ENEMY_STATE_WALK;
     return enemy;
 }
 
@@ -296,7 +350,8 @@ void Enemies_RecalculateFlowField(st_GameState *state)
 
     for (const st_Objects &object : room->objects)
     {
-        if (object.cb.x1 < 0 || object.cb.y1 < 0 || object.cb.x2 >= MAX_TILES_X || object.cb.y2 >= MAX_TILES_Y)
+        if (object.cb.x1 < 0 || object.cb.y1 < 0 || object.cb.x2 >= MAX_TILES_X ||
+            object.cb.y2 >= MAX_TILES_Y)
         {
             SM_ERROR("Cannot calculate flow field: object is outside the room");
             return;
@@ -353,11 +408,13 @@ void Enemies_RecalculateFlowField(st_GameState *state)
             else if (state->runtime.enemiesFlowField[nextIndex] & ENEMIES_FLOW_BLOCKED)
             {
                 // Blocked tiles keep an escape direction but are never queued.
-                const int previous = state->runtime.enemiesFlowField[nextIndex] & ~ENEMIES_FLOW_BLOCKED;
+                const int previous =
+                    state->runtime.enemiesFlowField[nextIndex] & ~ENEMIES_FLOW_BLOCKED;
                 if (score < nextScore || (score == nextScore && reverse < previous))
                 {
                     scores[nextIndex] = score;
-                    state->runtime.enemiesFlowField[nextIndex] = static_cast<e_EnemyFlowDirection>(ENEMIES_FLOW_BLOCKED | reverse);
+                    state->runtime.enemiesFlowField[nextIndex] =
+                        static_cast<e_EnemyFlowDirection>(ENEMIES_FLOW_BLOCKED | reverse);
                 }
             }
             // Equal-length paths use the original direction priority.

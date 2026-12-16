@@ -76,6 +76,8 @@ typedef enum SpriteID
     SPRITE_WATER_INNER_SE,
 
     SPRITE_ROCK,
+
+    SPRITE_ORC_WALK,
     SPRITE_COUNT
 } SpriteID;
 
@@ -217,6 +219,9 @@ static const rdSpriteDef SPRITE_LIST[SPRITE_COUNT] = {
     [SPRITE_ROCK] =
         {
             .rect = {192.0f, 1536.0f, 64.0f, 64.0f},
-        }
+        },
+
+    [SPRITE_ORC_WALK] =
+        {.rect = {0.0f, 7680.0f, 64.0f, 64.0f}, .frameCount = 8, .animationDuration = 1.0f}
 
 };

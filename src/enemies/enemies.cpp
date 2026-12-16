@@ -11,8 +11,8 @@
 
 static e_EnemyType ChooseEnemyType(st_GameState *state, std::mt19937 &random);
 static int ChooseEnemyCount(st_GameState *state, std::mt19937 &random);
-static bool ChooseEnemyPosition(
-    const st_Room *room, Vector2 heroPos, st_Enemy &enemy, std::mt19937 &random);
+static bool
+ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy, std::mt19937 &random);
 static void generateRoom(st_GameState *state, int roomIndex, std::mt19937 &random);
 st_Enemy CreateEnemyDefault(e_EnemyType type);
 
@@ -71,7 +71,6 @@ void Enemies_Update(st_GameState *state)
 
             proposedPos.x += bestDirection.x * enemy.def.velocity * state->runtime.dt;
             proposedPos.y += bestDirection.y * enemy.def.velocity * state->runtime.dt;
-            enemy.direction = state->runtime.enemiesFlowField[currentEnemyTileIndex];
         }
 
         // implement enemy collision with room boundaries and other enemies
@@ -115,23 +114,21 @@ void Enemies_Render(st_GameState *state)
         {
             // Check if sprite requires flip based on enemy direction
             bool flipH = false;
-            if (enemy.direction == ENEMIES_FLOW_WEST ||
-                enemy.direction == ENEMIES_FLOW_SOUTH_WEST ||
-                enemy.direction == ENEMIES_FLOW_NORTH_WEST)
+            if (enemy.centerPos.x > state->saveData.hero.centerPosInRoom.x)
             {
                 flipH = true;
             }
             st_rSpriteOptions options = rdSpriteOptionsDefault();
             options.flipH = flipH;
             rdAddSprite(
-                LAYER_OBJECTS_TOP, sprite, {enemy.boundingBox.x, enemy.boundingBox.y}, options);
+                LAYER_OBJECTS_TOP,
+                sprite,
+                {enemy.boundingBox.x, enemy.boundingBox.y},
+                options);
             // Draw hitbox for debugging
             if (state->runtime.debugEnabled)
             {
-                rdAddRect(
-                    LAYER_OBJECTS_TOP,
-                    enemy.boundingBox,
-                    {.color = YELLOW, .filled = false});
+                rdAddRect(LAYER_OBJECTS_TOP, enemy.boundingBox, {.color = YELLOW, .filled = false});
             }
         }
         else
@@ -199,12 +196,11 @@ static e_EnemyType ChooseEnemyType(st_GameState *state, std::mt19937 &random)
 static int ChooseEnemyCount(st_GameState *state, std::mt19937 &random)
 {
     const st_EnemyFloorDef &floorDef = ENEMY_FLOOR_DEF_LIST[state->saveData.floor.level];
-    return RandomIntInclusive(
-        random, floorDef.minEnemyCountPerRoom, floorDef.maxEnemyCountPerRoom);
+    return RandomIntInclusive(random, floorDef.minEnemyCountPerRoom, floorDef.maxEnemyCountPerRoom);
 }
 
-static bool ChooseEnemyPosition(
-    const st_Room *room, Vector2 heroPos, st_Enemy &enemy, std::mt19937 &random)
+static bool
+ChooseEnemyPosition(const st_Room *room, Vector2 heroPos, st_Enemy &enemy, std::mt19937 &random)
 {
     if (enemy.def.size.x <= 0 || enemy.def.size.y <= 0 || enemy.def.size.x > ROOM_SIZE_X ||
         enemy.def.size.y > ROOM_SIZE_Y)
@@ -221,7 +217,8 @@ static bool ChooseEnemyPosition(
             static_cast<float>(
                 RandomIntInclusive(random, 0, static_cast<int>(ROOM_SIZE_Y - enemy.def.size.y)))};
         const Vector2 centerPos = {
-            topLeft.x + enemy.def.size.x / 2.0f, topLeft.y + enemy.def.size.y / 2.0f};
+            topLeft.x + enemy.def.size.x / 2.0f,
+            topLeft.y + enemy.def.size.y / 2.0f};
         if (Vector2Distance(centerPos, heroPos) < MIN_DISTANCE_TO_HERO)
         {
             continue;
@@ -363,8 +360,7 @@ void Enemies_RecalculateFlowField(st_GameState *state)
     {
         const Rectangle bounds = object.tileBounds;
         if (bounds.x < 0 || bounds.y < 0 || bounds.width <= 0 || bounds.height <= 0 ||
-            bounds.x + bounds.width > MAX_TILES_X ||
-            bounds.y + bounds.height > MAX_TILES_Y ||
+            bounds.x + bounds.width > MAX_TILES_X || bounds.y + bounds.height > MAX_TILES_Y ||
             bounds.x != static_cast<int>(bounds.x) || bounds.y != static_cast<int>(bounds.y) ||
             bounds.width != static_cast<int>(bounds.width) ||
             bounds.height != static_cast<int>(bounds.height))
@@ -372,11 +368,11 @@ void Enemies_RecalculateFlowField(st_GameState *state)
             SM_ERROR("Cannot calculate flow field: object is outside the room");
             return;
         }
-        for (int y = static_cast<int>(bounds.y);
-             y < static_cast<int>(bounds.y + bounds.height); ++y)
+        for (int y = static_cast<int>(bounds.y); y < static_cast<int>(bounds.y + bounds.height);
+             ++y)
         {
-            for (int x = static_cast<int>(bounds.x);
-                 x < static_cast<int>(bounds.x + bounds.width); ++x)
+            for (int x = static_cast<int>(bounds.x); x < static_cast<int>(bounds.x + bounds.width);
+                 ++x)
             {
                 state->runtime.enemiesFlowField[y * MAX_TILES_X + x] = ENEMIES_FLOW_BLOCKED;
                 scores[y * MAX_TILES_X + x] = MAX_TILES;

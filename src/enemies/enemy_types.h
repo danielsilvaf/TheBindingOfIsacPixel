@@ -66,7 +66,6 @@ typedef struct st_Enemy
     Rectangle boundingBox;
     e_EnemyType type;
     e_EnemyState state;
-    e_EnemyFlowDirection direction;
 } st_Enemy;
 
 typedef struct st_Enemies

@@ -59,100 +59,62 @@ static constexpr st_V2 aStarDirections[] =
 
 //---------------SUPPORT FUNCTIONS---------------//
 
-static std::size_t get_index(
-    const st_astar& star,
-    const st_V2& position)
-{
-    return static_cast<std::size_t>(position.y) *
-           star.gridSize.x + position.x;
+static std::size_t get_index(const st_astar& star, const st_V2& position
+){
+    return position.y * star.gridSize.x + position.x;
 }
 
-static bool is_valid_position(
-    const st_astar& star,
-    const st_V2& check)
+static bool is_valid_position(const st_astar& star, const st_V2& check)
 {
-    return check.x >= 0 &&
-           check.y >= 0 &&
-           check.x < star.gridSize.x &&
-           check.y < star.gridSize.y;
+    return check.x >= 0 && check.y >= 0 && check.x < star.gridSize.x && check.y < star.gridSize.y;
 }
 
-static bool is_blocked(
-    const st_astar& star,
-    const st_V2& check)
+static bool is_blocked(const st_astar& star, const st_V2& check)
 {
     return star.grid[get_index(star, check)];
 }
 
-static bool is_destination(
-    const st_astar& star,
-    const st_V2& check)
+static bool is_destination(const st_astar& star, const st_V2& check)
 {
-    return star.dst.x == check.x &&
-           star.dst.y == check.y;
+    return star.dst.x == check.x && star.dst.y == check.y;
 }
 
-static bool is_source(
-    const st_astar& star,
-    const st_V2& check)
+static bool is_source(const st_astar& star, const st_V2& check)
 {
-    return star.src.x == check.x &&
-           star.src.y == check.y;
+    return star.src.x == check.x && star.src.y == check.y;
 }
 
 static bool is_diagonal(const st_V2& direction)
 {
-    return direction.x != 0 &&
-           direction.y != 0;
+    return direction.x != 0 && direction.y != 0;
 }
 
-static bool is_valid_diagonal(
-    const st_astar& star,
-    const st_V2& current,
-    const st_V2& direction)
+static bool is_valid_diagonal(const st_astar& star, const st_V2& current, const st_V2& direction)
 {
     if (!is_diagonal(direction))
     {
         return true;
     }
 
-    const st_V2 horizontal =
-    {
-        current.x + direction.x,
-        current.y
-    };
-
-    const st_V2 vertical =
-    {
-        current.x,
-        current.y + direction.y
-    };
-
-    return !is_blocked(star, horizontal) &&
-           !is_blocked(star, vertical);
+    const st_V2 horizontal ={current.x + direction.x, current.y};
+    const st_V2 vertical = {current.x,current.y + direction.y};
+    return !is_blocked(star, horizontal) && !is_blocked(star, vertical);
 }
 
-static float calculate_h_value(
-    const st_astar& star,
-    const st_V2& check)
+static float calculate_h_value(const st_astar& star, const st_V2& check)
 {
     const int dx = std::abs(check.x - star.dst.x);
     const int dy = std::abs(check.y - star.dst.y);
 
     // Octile distance heuristic
-    return ORTHOGONAL_COST * std::max(dx, dy) +
-           (DIAGONAL_COST - ORTHOGONAL_COST) *
-           std::min(dx, dy);
+    return ORTHOGONAL_COST * std::max(dx, dy) + (DIAGONAL_COST - ORTHOGONAL_COST) * std::min(dx, dy);
 }
 
 //---------------PATH RECONSTRUCTION---------------//
 
-static std::vector<st_V2> trackback_path(
-    const st_astar& star,
-    const std::vector<st_node>& nodeDetails)
+static std::vector<st_V2> trackback_path(const st_astar& star, const std::vector<st_node>& nodeDetails)
 {
     std::vector<st_V2> path;
-
     st_V2 current = star.dst;
 
     // Follow parents from destination to source.
@@ -171,38 +133,24 @@ static std::vector<st_V2> trackback_path(
 
 //---------------A* ALGORITHM---------------//
 
-std::vector<st_V2> ComputeAStar(
-    const bool* grid,
-    st_V2 gridSize,
-    st_V2 src,
-    st_V2 dst)
+std::vector<st_V2> ComputeAStar(const bool* grid, st_V2 gridSize, st_V2 src, st_V2 dst)
 {
-    const st_astar star =
-    {
-        grid,
-        gridSize,
-        src,
-        dst
-    };
+    const st_astar star = {grid, gridSize,src, dst};
 
     // Validate grid
-    if (grid == nullptr ||
-        gridSize.x <= 0 ||
-        gridSize.y <= 0)
+    if (grid == nullptr || gridSize.x <= 0 || gridSize.y <= 0)
     {
         return {};
     }
 
     // Validate source and destination positions
-    if (!is_valid_position(star, src) ||
-        !is_valid_position(star, dst))
+    if (!is_valid_position(star, src) || !is_valid_position(star, dst))
     {
         return {};
     }
 
     // Check whether source or destination is blocked
-    if (is_blocked(star, src) ||
-        is_blocked(star, dst))
+    if (is_blocked(star, src) || is_blocked(star, dst))
     {
         return {};
     }
@@ -214,11 +162,8 @@ std::vector<st_V2> ComputeAStar(
     }
 
     // Initialise working data
-    const std::size_t gridCount =
-        static_cast<std::size_t>(gridSize.x) *
-        gridSize.y;
-
-    std::vector<std::uint8_t> closedList(gridCount, 0);
+    const std::size_t gridCount = gridSize.x * gridSize.y;
+    std::vector<uint8_t> closedList(gridCount, 0);
     std::vector<st_node> nodeDetails(gridCount);
     std::priority_queue<st_open> openList;
 
@@ -235,12 +180,9 @@ std::vector<st_V2> ComputeAStar(
     {
         // Retrieve node with lowest f cost
         const st_open element = openList.top();
-        openList.pop();
-
         const st_V2 current = element.position;
-
-        const std::size_t currentIndex =
-            get_index(star, current);
+        const int currentIndex = get_index(star, current);
+        openList.pop();
 
         // Skip nodes that were already processed
         if (closedList[currentIndex])
@@ -260,11 +202,7 @@ std::vector<st_V2> ComputeAStar(
         // Process all neighbouring cells
         for (const st_V2& dir : aStarDirections)
         {
-            const st_V2 neighbour =
-            {
-                current.x + dir.x,
-                current.y + dir.y
-            };
+            const st_V2 neighbour = {current.x + dir.x, current.y + dir.y};
 
             // Check grid boundaries
             if (!is_valid_position(star, neighbour))
@@ -272,12 +210,9 @@ std::vector<st_V2> ComputeAStar(
                 continue;
             }
 
-            const std::size_t neighbourIndex =
-                get_index(star, neighbour);
-
+            const int neighbourIndex = get_index(star, neighbour);
             // Ignore blocked or already processed nodes
-            if (is_blocked(star, neighbour) ||
-                closedList[neighbourIndex])
+            if (is_blocked(star, neighbour) || closedList[neighbourIndex])
             {
                 continue;
             }
@@ -288,14 +223,11 @@ std::vector<st_V2> ComputeAStar(
                 continue;
             }
 
-            // Calculate movement cost
-            const float movementCost =
-                is_diagonal(dir) ?
-                DIAGONAL_COST : ORTHOGONAL_COST;
-
             // Calculate accumulated path cost
-            const float newG =
-                nodeDetails[currentIndex].g + movementCost;
+            const float newG = nodeDetails[currentIndex].g + (is_diagonal(dir) ? DIAGONAL_COST : ORTHOGONAL_COST);
+            // Calculate heuristic and total cost
+            const float newH = calculate_h_value(star, neighbour);
+            const float newF = newG + newH;
 
             // Ignore paths that are not better
             if (newG >= nodeDetails[neighbourIndex].g)
@@ -305,29 +237,13 @@ std::vector<st_V2> ComputeAStar(
 
             // Update neighbour information
             st_node& node = nodeDetails[neighbourIndex];
-
             node.parent = current;
             node.g = newG;
-
-            // Calculate heuristic and total cost
-            const float newH =
-                calculate_h_value(star, neighbour);
-
-            const float newF = newG + newH;
 
             // Add neighbour to priority queue
             openList.push({neighbour, newF});
         }
     }
-const auto exploredNodes = std::count(
-    closedList.begin(), closedList.end(), 1);
-
-const auto blockedNodes = std::count(
-    grid, grid + gridCount, true);
-
-const auto freeNodes = gridCount - blockedNodes;
-
-const auto unreachableNodes = freeNodes - exploredNodes;
     // No valid path found
     return {};
 }

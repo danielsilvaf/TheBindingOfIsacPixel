@@ -106,10 +106,10 @@
   "C_Cpp.clang_format_style": "{BasedOnStyle: LLVM, BreakBeforeBraces: Allman, IndentWidth: 4, ContinuationIndentWidth: 4, ColumnLimit: 128, Cpp11BracedListStyle: true, BinPackArguments: false, AllowAllArgumentsOnNextLine: false, AlignAfterOpenBracket: AlwaysBreak}","editor.formatOnSaveMode": "file",
   "[cpp]": {
     "editor.defaultFormatter": "ms-vscode.cpptools",
-    "editor.formatOnSave": true
+    "editor.formatOnSave": false
   },
   "[c]": {
     "editor.defaultFormatter": "ms-vscode.cpptools",
-    "editor.formatOnSave": true
+    "editor.formatOnSave": false
   }
 }

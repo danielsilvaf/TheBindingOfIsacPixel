@@ -5,6 +5,11 @@
 #include <cstdint>
 #include <vector>
 
+#define NAV_GRID_X    (MAX_TILES_X * 2 + 1)
+#define NAV_GRID_Y    (MAX_TILES_Y * 2 + 1)
+#define NAV_GRID_SIZE (NAV_GRID_X * NAV_GRID_Y)
+#define NAV_CELL_SIZE (TILE_SIZE / 2.0f)
+
 typedef enum e_EnemyType
 {
     ENEMY_NONE = 0,
@@ -49,8 +54,8 @@ typedef struct st_PathFinding
     st_EnemyPath enemyPaths[MAX_ENEMIES_PER_ROOM];
     int numberOfPaths;
     // Navigation grid is the grid used for pathfinding navigation considereing enemy size
-    bool staticNavigationGrid[(MAX_TILES_X * 2 + 1) * (MAX_TILES_Y * 2 + 1)];
-    uint32_t dynamicNavigationGrid[(MAX_TILES_X * 2 + 1) * (MAX_TILES_Y * 2 + 1)];
+    bool staticNavigationGrid[NAV_GRID_SIZE];
+    uint32_t dynamicNavigationGrid[NAV_GRID_SIZE];
     int lastHeroIndex;
 
 } st_PathFinding;

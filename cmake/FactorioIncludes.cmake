@@ -6,6 +6,7 @@ set(FACTORIO_INCLUDE_DIRS
     ${CMAKE_SOURCE_DIR}/src/floor
     ${CMAKE_SOURCE_DIR}/src/hero
     ${CMAKE_SOURCE_DIR}/src/enemies
+    ${CMAKE_SOURCE_DIR}/src/enemiesFinding
 
 
     ${CMAKE_SOURCE_DIR}/assets

@@ -7,6 +7,7 @@
 #include "raylib.h"
 #include "raymath.h"
 #include "renderer.h"
+#include "a_star.h"
 
 #include <cstring>
 #include <stdint.h>
@@ -64,11 +65,29 @@ static bool EnemyPath_IsWalkable(const st_GameState *state, int index, uint32_t 
 
 void EnemyPath_Init(st_GameState *state)
 {
-    memset(&state->runtime.pathFinding.staticNavigationGrid, 0, sizeof(state->runtime.pathFinding.staticNavigationGrid));
+    st_PathFinding &pathFinding =
+        state->runtime.pathFinding;
 
-    memset(&state->runtime.pathFinding.dynamicNavigationGrid, 0, sizeof(state->runtime.pathFinding.dynamicNavigationGrid));
+    memset(
+        pathFinding.staticNavigationGrid,
+        0,
+        sizeof(pathFinding.staticNavigationGrid)
+    );
 
-    state->runtime.pathFinding.lastHeroIndex = -1;
+    memset(
+        pathFinding.dynamicNavigationGrid,
+        0,
+        sizeof(pathFinding.dynamicNavigationGrid)
+    );
+
+    for (st_EnemyPath &path : pathFinding.enemyPaths)
+    {
+        path.pathPoints.clear();
+        path.enemyID = 0;
+    }
+
+    pathFinding.numberOfPaths = 0;
+    pathFinding.lastHeroIndex = -1;
 }
 
 // ---------------------------------------------------------
@@ -223,19 +242,90 @@ void EnemyPath_Prepare(st_GameState *state)
 // Navigation update
 // ---------------------------------------------------------
 
-void EnemyPath_Compute(st_GameState *state)
+void EnemyPath_Compute(
+    st_GameState *state,
+    const st_Enemy &enemy,
+    const int index)
 {
-    const int heroIndex = EnemyPath_GetCellIndex(state->saveData.hero.centerPosInRoom);
-
-    // Recalculate the flow field only when the hero
-    // changes navigation cell.
-    if (heroIndex != state->runtime.pathFinding.lastHeroIndex)
+    _ScopeTimer frameTimer = _profiler_start("Compute a* per enemy");
+    if (index < 0 || index >= MAX_ENEMIES_PER_ROOM)
     {
-        state->runtime.pathFinding.lastHeroIndex = heroIndex;
+        return;
     }
 
-    // Always update dynamic enemy positions.
-    EnemyPath_CalculateDynamicGrid(state);
+    st_PathFinding &pathFinding = state->runtime.pathFinding;
+    st_EnemyPath &enemyPath = pathFinding.enemyPaths[index];
+
+    // Clear previous path
+    enemyPath.pathPoints.clear();
+    enemyPath.enemyID = enemy.id;
+
+    // Update number of occupied path slots
+    pathFinding.numberOfPaths = std::max(
+        pathFinding.numberOfPaths,
+        index + 1
+    );
+
+    const int heroIndex = EnemyPath_GetCellIndex(
+        state->saveData.hero.centerPosInRoom
+    );
+
+    const int enemyIndex = EnemyPath_GetCellIndex(
+        enemy.centerPos
+    );
+
+    if (heroIndex < 0 || enemyIndex < 0)
+    {
+        return;
+    }
+
+    const st_V2 gridSize =
+    {
+        NAV_GRID_X,
+        NAV_GRID_Y
+    };
+
+    const st_V2 src =
+    {
+        enemyIndex % NAV_GRID_X,
+        enemyIndex / NAV_GRID_X
+    };
+
+    const st_V2 dst =
+    {
+        heroIndex % NAV_GRID_X,
+        heroIndex / NAV_GRID_X
+    };
+
+    const uint32_t enemyMask = UINT32_C(1) << index;
+    bool combineGrid[NAV_GRID_SIZE];
+    for (int i = 0; i < NAV_GRID_SIZE; i++)
+    {
+        combineGrid[i] = pathFinding.staticNavigationGrid[i] || (pathFinding.dynamicNavigationGrid[i] & ~enemyMask);
+    }
+    // Calculate path
+    const std::vector<st_V2> path = ComputeAStar(
+        combineGrid,
+        gridSize,
+        src,
+        dst
+    );
+
+    // Reserve memory for waypoints
+    enemyPath.pathPoints.reserve(path.size());
+
+    // Convert grid coordinates to world coordinates
+    for (const st_V2 &point : path)
+    {
+        const int cellIndex =
+            point.y * NAV_GRID_X + point.x;
+
+        enemyPath.pathPoints.push_back(
+            EnemyPath_GetCellCenter(cellIndex)
+        );
+    }
+    _profiler_stop(&frameTimer);
+
 }
 
 // ---------------------------------------------------------
@@ -244,51 +334,51 @@ void EnemyPath_Compute(st_GameState *state)
 
 void EnemyPath_Render(st_GameState *state)
 {
-    // render enemy paths for debugging purposes
-    for (int i = 0; i < state->runtime.pathFinding.numberOfPaths; ++i)
-    {
-        if (state->runtime.pathFinding.enemyPaths[i].pathPoints.empty())
-        {
-            continue;
-        }
-        st_EnemyPath &path = state->runtime.pathFinding.enemyPaths[i];
-        for (size_t j = 1; j < path.pathPoints.size(); ++j)
-        {
-            Vector2 point = path.pathPoints[j];
-            rdAddLine(LAYER_DEBUG, path.pathPoints[j], path.pathPoints[j - 1], {.color = BLACK});
-        }
-    }
+    const st_PathFinding &pathFinding =
+        state->runtime.pathFinding;
 
-    // Render static grid for debugging purposes
+    // Render enemy paths
+    if (pathFinding.numberOfPaths > 0)
     {
-        const int tileSize = TILE_SIZE / 2;
-        const int gridWidth = MAX_TILES_X * 2;
-        const int gridHeight = MAX_TILES_Y * 2;
-        for (int y = 0; y < gridHeight; ++y)
+        for (int i = 0; i < pathFinding.numberOfPaths; ++i)
         {
-            for (int x = 0; x < gridWidth; ++x)
+            const st_EnemyPath &path = pathFinding.enemyPaths[i];
+
+            for (size_t j = 1; j < path.pathPoints.size(); ++j)
             {
-                if (state->runtime.pathFinding.staticNavigationGrid[y * gridWidth + x])
-                {
-                    rdAddRect(LAYER_DEBUG, {x * tileSize, y * tileSize, tileSize, tileSize}, {.color = BLUE});
-                }
+                rdAddLine(
+                    LAYER_DEBUG,
+                    path.pathPoints[j],
+                    path.pathPoints[j - 1],
+                    {.color = BLACK}
+                );
             }
         }
     }
 
-    // Render dynamic grid for debugging purposes
+    // Render navigation grids
+    for (int y = 0; y < NAV_GRID_Y; ++y)
     {
-        const int tileSize = TILE_SIZE / 2;
-        const int gridWidth = MAX_TILES_X * 2;
-        const int gridHeight = MAX_TILES_Y * 2;
-        for (int y = 0; y < gridHeight; ++y)
+        for (int x = 0; x < NAV_GRID_X; ++x)
         {
-            for (int x = 0; x < gridWidth; ++x)
+            const int index = y * NAV_GRID_X + x;
+
+            const Rectangle cell =
             {
-                if (state->runtime.pathFinding.dynamicNavigationGrid[y * gridWidth + x])
-                {
-                    rdAddRect(LAYER_DEBUG, {x * tileSize, y * tileSize, tileSize, tileSize}, {.color = GREEN});
-                }
+                x * NAV_CELL_SIZE,
+                y * NAV_CELL_SIZE,
+                NAV_CELL_SIZE,
+                NAV_CELL_SIZE
+            };
+
+            if (pathFinding.staticNavigationGrid[index])
+            {
+                rdAddRect(LAYER_DEBUG, cell, {.color = BLUE});
+            }
+
+            if (pathFinding.dynamicNavigationGrid[index])
+            {
+                rdAddRect(LAYER_DEBUG, cell, {.color = GREEN});
             }
         }
     }

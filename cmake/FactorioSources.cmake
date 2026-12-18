@@ -17,7 +17,7 @@ set(FACTORIO_GAME_LIB_SOURCES
     src/hero/hero.cpp
     src/floor/roomDesign.cpp
     src/enemies/enemies.cpp
-    src/enemies/pathFinding.cpp
+    src/enemies/pathFinding/pathFinding.cpp
     src/support/support.cpp
     src/support/profiler.cpp
 )

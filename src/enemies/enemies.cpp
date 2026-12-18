@@ -1,5 +1,5 @@
 #include "enemies.h"
-#include "enemies/pathFinding.h"
+#include "enemies/pathFinding/pathFinding.h"
 #include "enemiesDesign.h"
 #include "floor/floor.h"
 #include "floor/room.h"
@@ -32,11 +32,11 @@ void Enemies_Update(st_GameState *state)
     const Vector2 currentRoom = state->saveData.hero.posInFloor;
     st_Room *room = Floor_GetRoom(&state->saveData.floor, currentRoom);
 
-    EnemyPath_Compute(state);
 
     for (int i = 0; i < room->enemies.enemies.size(); ++i)
     {
         st_Enemy &enemy = room->enemies.enemies[i];
+        EnemyPath_Compute(state, enemy, i);
 
         switch (enemy.state)
         {

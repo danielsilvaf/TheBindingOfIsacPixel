@@ -1,6 +1,6 @@
 #include "hero.h"
 #include "enemies/enemies.h"
-#include "enemies/pathFinding.h"
+#include "enemies/pathFinding/pathFinding.h"
 #include "floor/floor.h"
 #include "floor/room.h"
 #include "floor/roomDesign.h"

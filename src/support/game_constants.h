@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 
 #define MAX_ROOMS_X (20)
 #define MAX_ROOMS_Y (20)
@@ -18,3 +19,11 @@
 #define MAX_OBJECTS_PER_ROOM (16)
 
 #define MIN_DISTANCE_TO_HERO (100.0f)
+
+constexpr int NAV_GRID_X = MAX_TILES_X * 2;
+constexpr int NAV_GRID_Y = MAX_TILES_Y * 2;
+constexpr int NAV_GRID_SIZE = NAV_GRID_X * NAV_GRID_Y;
+
+constexpr uint16_t FLOW_UNREACHABLE = 255;
+constexpr uint16_t FLOW_BLOCKED = 255 - 1;
+constexpr uint16_t FLOW_TARGET = 0;

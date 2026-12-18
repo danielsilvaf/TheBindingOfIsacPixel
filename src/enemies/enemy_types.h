@@ -2,6 +2,7 @@
 
 #include "floor/floor_types.h"
 #include "sprite_ids.h"
+#include <cstdint>
 #include <vector>
 
 typedef enum e_EnemyType
@@ -21,21 +22,6 @@ typedef enum e_EnemyState
     ENEMY_STATE_WALK
 } e_EnemyState;
 
-typedef enum e_EnemyFlowDirection : int
-{
-    ENEMIES_FLOW_UNREACHABLE = 0,
-    ENEMIES_FLOW_TARGET,
-    ENEMIES_FLOW_NORTH,
-    ENEMIES_FLOW_SOUTH,
-    ENEMIES_FLOW_EAST,
-    ENEMIES_FLOW_WEST,
-    ENEMIES_FLOW_SOUTH_EAST,
-    ENEMIES_FLOW_SOUTH_WEST,
-    ENEMIES_FLOW_NORTH_EAST,
-    ENEMIES_FLOW_NORTH_WEST,
-    ENEMIES_FLOW_BLOCKED = 16
-} e_EnemyFlowDirection;
-
 typedef struct st_EnemyDef
 {
     Vector2 size;
@@ -44,13 +30,30 @@ typedef struct st_EnemyDef
     float damage;
     float attackSpeed;
     float attackRange; // Minimum range at which the enemy can attack the hero
-    float minRange; // Minimum range between enemy and hero. Bellow this range enemy will move back
+    float minRange;    // Minimum range between enemy and hero. Bellow this range enemy will move back
     SpriteID idle;
     SpriteID attack;
     SpriteID death;
     SpriteID hurt;
     SpriteID walk;
 } st_EnemyDef;
+
+typedef struct st_EnemyPath
+{
+    std::vector<Vector2> pathPoints;
+    unsigned long long enemyID; // ID of the enemy that owns this path (if applicable)
+} st_EnemyPath;
+
+typedef struct st_PathFinding
+{
+    st_EnemyPath enemyPaths[MAX_ENEMIES_PER_ROOM];
+    int numberOfPaths;
+    // Navigation grid is the grid used for pathfinding navigation considereing enemy size
+    bool staticNavigationGrid[(MAX_TILES_X * 2 + 1) * (MAX_TILES_Y * 2 + 1)];
+    uint32_t dynamicNavigationGrid[(MAX_TILES_X * 2 + 1) * (MAX_TILES_Y * 2 + 1)];
+    int lastHeroIndex;
+
+} st_PathFinding;
 
 typedef struct st_EnemyFloorDef
 {
@@ -67,6 +70,7 @@ typedef struct st_Enemy
     Rectangle boundingBox;
     e_EnemyType type;
     e_EnemyState state;
+    unsigned long long id; // Unique ID for the enemy
 } st_Enemy;
 
 typedef struct st_Enemies

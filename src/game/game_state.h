@@ -29,7 +29,8 @@ typedef struct st_RuntimeData
     st_Inputs inputs{};
     bool debugEnabled = false;
     bool isPaused = false;
-    e_EnemyFlowDirection enemiesFlowField[MAX_TILES]{};
+    uint32_t frameCounter = 0;
+    st_PathFinding pathFinding;
 } st_RuntimeData;
 
 typedef struct st_ProgressData

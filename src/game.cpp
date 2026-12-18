@@ -94,6 +94,7 @@ void UpdateGame(GameInstance *instance)
 
     st_GameState &state = instance->state;
     state.runtime.dt = GetFrameTime();
+    state.runtime.frameCounter++;
     Floor_Update(&state);
     UpdateInputs(&state, *instance);
     Hero_Update(&state);
@@ -143,16 +144,9 @@ void RenderGame(GameInstance *instance)
     rdEndFrame();
 }
 
-void PrepareUnload()
-{
-    rdUnloadSpriteAtlas();
-}
+void PrepareUnload() { rdUnloadSpriteAtlas(); }
 
-void OnReload(GameInstance *instance)
-{
-    instance->state.runtime.atlasUpdateFrames = 0;
-    Enemies_RecalculateFlowField(&instance->state);
-}
+void OnReload(GameInstance *instance) { instance->state.runtime.atlasUpdateFrames = 0; }
 
 void DestroyGame(GameInstance *instance)
 {
@@ -228,9 +222,6 @@ const GameApiV3 kGameApi = {
     PrepareUnload,
     OnReload,
     DestroyGame};
-}
+} // namespace
 
-const GameApiV3 *Game_GetApi(void)
-{
-    return &kGameApi;
-}
+const GameApiV3 *Game_GetApi(void) { return &kGameApi; }

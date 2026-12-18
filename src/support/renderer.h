@@ -10,7 +10,7 @@
 #define RENDERER_MAX_RECTS 1024
 #define RENDERER_MAX_CIRCLES 256
 #define RENDERER_MAX_TRIANGLES 256
-#define RENDERER_MAX_TEXTS 512
+#define RENDERER_MAX_TEXTS 2048
 #define RENDERER_MAX_SPRITES 512
 #define RENDERER_TEXT_MAX_CHARS 128
 
@@ -67,26 +67,17 @@ st_rSpriteOptions rdSpriteOptionsDefault(void);
 st_rTextOptions rdTextOptionsDefault(void);
 st_rTextDrawOptions rdTextDrawOptionsDefault(void);
 
-void rdAddText(
-    rLayer layer, Vector2 position, const char *text,
-    st_rTextDrawOptions options = rdTextDrawOptionsDefault());
+void rdAddText(rLayer layer, Vector2 position, const char *text, st_rTextDrawOptions options = rdTextDrawOptionsDefault());
 
-void rdAddLine(
-    rLayer layer, Vector2 start, Vector2 end, st_rShapeOptions options = rdShapeOptionsDefault());
+void rdAddLine(rLayer layer, Vector2 start, Vector2 end, st_rShapeOptions options = rdShapeOptionsDefault());
 void rdAddRect(rLayer layer, Rectangle rect, st_rShapeOptions options = rdShapeOptionsDefault());
-void rdAddCircle(
-    rLayer layer, Vector2 center, float radius, st_rShapeOptions options = rdShapeOptionsDefault());
-void rdAddTriangle(
-    rLayer layer, Vector2 v1, Vector2 v2, Vector2 v3,
-    st_rShapeOptions options = rdShapeOptionsDefault());
-void rdAddSprite(
-    rLayer layer, int spriteId, Vector2 position,
-    st_rSpriteOptions options = rdSpriteOptionsDefault());
+void rdAddCircle(rLayer layer, Vector2 center, float radius, st_rShapeOptions options = rdShapeOptionsDefault());
+void rdAddTriangle(rLayer layer, Vector2 v1, Vector2 v2, Vector2 v3, st_rShapeOptions options = rdShapeOptionsDefault());
+void rdAddSprite(rLayer layer, int spriteId, Vector2 position, st_rSpriteOptions options = rdSpriteOptionsDefault());
 bool rdDoButton(
-    rLayer layer, Rectangle bounds, const char *text, st_rTextOptions textOptions, Color bgColor,
-    Color hoverColor, Color activeColor);
-bool rdDoButton(
-    rLayer layer, Rectangle bounds, int sprinteIdBackground, int spriteIdHover, int spriteIdActive);
+    rLayer layer, Rectangle bounds, const char *text, st_rTextOptions textOptions, Color bgColor, Color hoverColor,
+    Color activeColor);
+bool rdDoButton(rLayer layer, Rectangle bounds, int sprinteIdBackground, int spriteIdHover, int spriteIdActive);
 
 void rdBeginFrame(Color clearColor);
 void rdRender();

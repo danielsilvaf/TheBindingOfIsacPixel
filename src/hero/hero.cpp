@@ -1,5 +1,6 @@
 #include "hero.h"
 #include "enemies/enemies.h"
+#include "enemies/pathFinding.h"
 #include "floor/floor.h"
 #include "floor/room.h"
 #include "floor/roomDesign.h"
@@ -12,17 +13,13 @@
 void Hero_Init(st_GameState *state)
 {
     state->saveData.hero.centerPosInRoom = {ROOM_SIZE_X / 2.0f, ROOM_SIZE_Y / 2.0f};
-    state->saveData.hero.posInFloor = {
-        static_cast<float>(MAX_ROOMS_X / 2),
-        static_cast<float>(MAX_ROOMS_Y / 2)};
+    state->saveData.hero.posInFloor = {static_cast<float>(MAX_ROOMS_X / 2), static_cast<float>(MAX_ROOMS_Y / 2)};
     state->saveData.runStatistics.roomsVisited = 1;
     Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor)->visited = true;
     state->saveData.hero.velocity = 400.0f;
     state->saveData.hero.size = {32.0f, 96.0f};
     state->saveData.hero.health = 100.0f;
-    state->saveData.hero.boundingBox =
-        BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
-    Enemies_RecalculateFlowField(state);
+    state->saveData.hero.boundingBox = BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
 }
 
 void Hero_Update(st_GameState *state)
@@ -30,16 +27,15 @@ void Hero_Update(st_GameState *state)
     const Vector2 previousRoom = state->saveData.hero.posInFloor;
     const int previousTileX = static_cast<int>(state->saveData.hero.centerPosInRoom.x / TILE_SIZE);
     const int previousTileY = static_cast<int>(state->saveData.hero.centerPosInRoom.y / TILE_SIZE);
-    const bool hasPlayerInputed = state->runtime.inputs.up || state->runtime.inputs.down ||
-                                  state->runtime.inputs.left || state->runtime.inputs.right;
+    const bool hasPlayerInputed =
+        state->runtime.inputs.up || state->runtime.inputs.down || state->runtime.inputs.left || state->runtime.inputs.right;
     // Move the player within the current room based on the direction and velocity
     if (hasPlayerInputed)
     {
         float delta = state->saveData.hero.velocity * state->runtime.dt;
         Vector2 moveAmmount = {0};
         moveAmmount.y = (state->runtime.inputs.up * -delta + state->runtime.inputs.down * delta);
-        moveAmmount.x =
-            (state->runtime.inputs.left * -delta) + (state->runtime.inputs.right * delta);
+        moveAmmount.x = (state->runtime.inputs.left * -delta) + (state->runtime.inputs.right * delta);
         if (moveAmmount.x != 0 && moveAmmount.y != 0)
         {
             moveAmmount.x *= 0.70710678f; // 1/sqrt(2)
@@ -47,20 +43,15 @@ void Hero_Update(st_GameState *state)
         }
         // Handle hero collision with bb in the room
         {
-            st_Room *currentRoom =
-                Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
+            st_Room *currentRoom = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
             // Test in x Axis
             {
                 const Vector2 testingPosition = {
                     state->saveData.hero.centerPosInRoom.x + moveAmmount.x,
                     state->saveData.hero.centerPosInRoom.y};
-                const Rectangle bounds =
-                    BoundsFromCenter(testingPosition, state->saveData.hero.size);
-                const int wall =
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
-                if (wall == -1 &&
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) ==
-                        -1)
+                const Rectangle bounds = BoundsFromCenter(testingPosition, state->saveData.hero.size);
+                const int wall = Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
+                if (wall == -1 && Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) == -1)
                 {
                     state->saveData.hero.centerPosInRoom.x += moveAmmount.x;
                 }
@@ -76,8 +67,7 @@ void Hero_Update(st_GameState *state)
                     else if (moveAmmount.x < 0)
                     {
                         state->saveData.hero.centerPosInRoom.x =
-                            (object.tileBounds.x + object.tileBounds.width) * TILE_SIZE +
-                            state->saveData.hero.size.x / 2;
+                            (object.tileBounds.x + object.tileBounds.width) * TILE_SIZE + state->saveData.hero.size.x / 2;
                     }
                 }
             }
@@ -86,13 +76,9 @@ void Hero_Update(st_GameState *state)
                 const Vector2 testingPosition = {
                     state->saveData.hero.centerPosInRoom.x,
                     state->saveData.hero.centerPosInRoom.y + moveAmmount.y};
-                const Rectangle bounds =
-                    BoundsFromCenter(testingPosition, state->saveData.hero.size);
-                const int wall =
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
-                if (wall == -1 &&
-                    Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) ==
-                        -1)
+                const Rectangle bounds = BoundsFromCenter(testingPosition, state->saveData.hero.size);
+                const int wall = Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_SOLID_OBJECTS);
+                if (wall == -1 && Room_CheckCollision(currentRoom, bounds, ROOM_COLLISION_CHECK_BLOCKED_DOOR) == -1)
                 {
                     state->saveData.hero.centerPosInRoom.y += moveAmmount.y;
                 }
@@ -110,8 +96,7 @@ void Hero_Update(st_GameState *state)
                         else if (moveAmmount.y < 0)
                         {
                             state->saveData.hero.centerPosInRoom.y =
-                                (object.tileBounds.y + object.tileBounds.height) * TILE_SIZE +
-                                state->saveData.hero.size.y / 2;
+                                (object.tileBounds.y + object.tileBounds.height) * TILE_SIZE + state->saveData.hero.size.y / 2;
                         }
                     }
                 }
@@ -123,12 +108,9 @@ void Hero_Update(st_GameState *state)
     if (hasPlayerInputed)
     {
         bool hasPlayerMovedToNewRoom = false;
-        const st_Room *currentRoom =
-            Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
-        const Rectangle heroBounds =
-            BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
-        const int doorCollision =
-            Room_CheckCollision(currentRoom, heroBounds, ROOM_COLLISION_CHECK_OPEN_DOOR);
+        const st_Room *currentRoom = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
+        const Rectangle heroBounds = BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
+        const int doorCollision = Room_CheckCollision(currentRoom, heroBounds, ROOM_COLLISION_CHECK_OPEN_DOOR);
         if (doorCollision != -1)
         {
             const e_Direction doorDirection = static_cast<e_Direction>(doorCollision);
@@ -151,9 +133,7 @@ void Hero_Update(st_GameState *state)
                     if (state->runtime.inputs.down)
                     {
                         state->saveData.hero.posInFloor.y++;
-                        state->saveData.hero.centerPosInRoom = {
-                            ROOM_SIZE_X / 2,
-                            TILE_SIZE * SPAWN_TILES_FROM_EDGE};
+                        state->saveData.hero.centerPosInRoom = {ROOM_SIZE_X / 2, TILE_SIZE * SPAWN_TILES_FROM_EDGE};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -171,9 +151,7 @@ void Hero_Update(st_GameState *state)
                     if (state->runtime.inputs.right)
                     {
                         state->saveData.hero.posInFloor.x++;
-                        state->saveData.hero.centerPosInRoom = {
-                            TILE_SIZE * SPAWN_TILES_FROM_EDGE,
-                            ROOM_SIZE_Y / 2};
+                        state->saveData.hero.centerPosInRoom = {TILE_SIZE * SPAWN_TILES_FROM_EDGE, ROOM_SIZE_Y / 2};
                         hasPlayerMovedToNewRoom = true;
                     }
                     break;
@@ -185,6 +163,7 @@ void Hero_Update(st_GameState *state)
 
         if (hasPlayerMovedToNewRoom)
         {
+            EnemyPath_Init(state);
             st_Room *room = Floor_GetRoom(&state->saveData.floor, state->saveData.hero.posInFloor);
             SM_ASSERT(!room, "Cannot visit an empty room");
             if (!room->visited)
@@ -192,24 +171,23 @@ void Hero_Update(st_GameState *state)
                 state->saveData.runStatistics.roomsVisited++;
                 room->visited = true;
             }
+            EnemyPath_Prepare(state);
         }
     }
 
-    if (previousRoom.x != state->saveData.hero.posInFloor.x ||
-        previousRoom.y != state->saveData.hero.posInFloor.y ||
-        previousTileX != static_cast<int>(state->saveData.hero.centerPosInRoom.x / TILE_SIZE) ||
-        previousTileY != static_cast<int>(state->saveData.hero.centerPosInRoom.y / TILE_SIZE))
-    {
-        if (Enemies_GetEnemiesCount(state) > 0)
-        {
-            _ScopeTimer frameTimer = _profiler_start("Recalculate Flow Field");
-            Enemies_RecalculateFlowField(state);
-            _profiler_stop(&frameTimer);
-        }
-    }
+    /*  if (previousRoom.x != state->saveData.hero.posInFloor.x ||
+          previousRoom.y != state->saveData.hero.posInFloor.y ||
+          previousTileX != static_cast<int>(state->saveData.hero.centerPosInRoom.x / TILE_SIZE) ||
+          previousTileY != static_cast<int>(state->saveData.hero.centerPosInRoom.y / TILE_SIZE))
+      {
+          if (Enemies_GetEnemiesCount(state) > 0)
+          {
+              _ScopeTimer frameTimer = _profiler_start("Recalculate Flow Field");
+              _profiler_stop(&frameTimer);
+          }
+      }*/
 
-    state->saveData.hero.boundingBox =
-        BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
+    state->saveData.hero.boundingBox = BoundsFromCenter(state->saveData.hero.centerPosInRoom, state->saveData.hero.size);
 }
 
 void Hero_Render(st_GameState *state)
@@ -217,25 +195,16 @@ void Hero_Render(st_GameState *state)
     // Render the player at their current position in the room
     if (state->runtime.debugEnabled)
     {
-        rdAddRect(
-            LAYER_OBJECTS,
-            state->saveData.hero.boundingBox,
-            {.color = YELLOW, .filled = false});
+        rdAddRect(LAYER_OBJECTS, state->saveData.hero.boundingBox, {.color = YELLOW, .filled = false});
     }
-    rdAddSprite(
-        LAYER_OBJECTS,
-        SPRITE_HERO,
-        {state->saveData.hero.boundingBox.x, state->saveData.hero.boundingBox.y});
+    rdAddSprite(LAYER_OBJECTS, SPRITE_HERO, {state->saveData.hero.boundingBox.x, state->saveData.hero.boundingBox.y});
 
     // Draw UI
     {
         Vector2 p = {1240, 300};
         const float offset = 25;
         char buffer[32];
-        st_rTextDrawOptions textOptions = {
-            .textSize = 20,
-            .color = YELLOW,
-            .text = rdTextOptionsDefault()};
+        st_rTextDrawOptions textOptions = {.textSize = 20, .color = YELLOW, .text = rdTextOptionsDefault()};
 
         snprintf(buffer, sizeof(buffer), "Health: %.1f", state->saveData.hero.health);
         rdAddText(LAYER_UI, p, buffer, textOptions);
@@ -251,18 +220,10 @@ void Hero_Render(st_GameState *state)
         snprintf(buffer, sizeof(buffer), "Velocity: %.1f", state->saveData.hero.velocity);
         rdAddText(LAYER_UI, p, buffer, textOptions);
         p.y += offset;
-        snprintf(
-            buffer,
-            sizeof(buffer),
-            "Time Elapsed: %.1f",
-            state->saveData.runStatistics.timeElapsed);
+        snprintf(buffer, sizeof(buffer), "Time Elapsed: %.1f", state->saveData.runStatistics.timeElapsed);
         rdAddText(LAYER_UI, p, buffer, textOptions);
         p.y += offset;
-        snprintf(
-            buffer,
-            sizeof(buffer),
-            "Rooms Visited: %d",
-            state->saveData.runStatistics.roomsVisited);
+        snprintf(buffer, sizeof(buffer), "Rooms Visited: %d", state->saveData.runStatistics.roomsVisited);
         rdAddText(LAYER_UI, p, buffer, textOptions);
         p.y += offset;
         snprintf(buffer, sizeof(buffer), "Enemies Spawned: %d", Enemies_GetEnemiesCount(state));
